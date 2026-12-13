@@ -1,21 +1,14 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import type { GameConfig } from '$lib/config/games';
+	import { GAME_MODES, type GameConfig } from '$lib/config/games';
 	import CreateRoomForm from '$lib/components/forms/CreateRoomForm.svelte';
-	import RoomCard from '$lib/components/ui/RoomCard.svelte';
-	import Collapsible from '$lib/components/ui/Collapsible.svelte';
+	import RoomsTable from '$lib/components/ui/RoomsTable.svelte';
 	import GameInfo from '$lib/components/game/GameInfo.svelte';
-	import { displayName, roomListUpdates } from '$lib/socketStore';
-
-	interface Room {
-		id: string;
-		name: string;
-		game_type: string;
-		is_private: boolean;
-		created_by?: string | null;
-		other_player?: string | null;
-	}
+	import Badge from '$lib/components/ui/Badge.svelte';
+	import SoloGame from '$lib/components/game/SoloGame.svelte';
+	import { getGameModule } from '$lib/games';
+	import { page } from '$app/state';
+	import { displayName } from '$lib/socketStore';
 
 	interface Props {
 		gameConfig: GameConfig;
@@ -23,35 +16,11 @@
 
 	let { gameConfig }: Props = $props();
 
-	let availableRooms = $state<Room[]>([]);
-	let isLoadingRooms = $state(true);
-	let errorLoadingRooms = $state<string | null>(null);
+	let module = $derived(getGameModule(gameConfig.id));
+
+	let activeMode = $derived(page.url.searchParams.get('mode') === 'solo' ? 'solo' : 'online');
+
 	let isCreatingRoom = $state(false);
-
-	async function loadRooms() {
-		isLoadingRooms = true;
-		errorLoadingRooms = null;
-
-		try {
-			const response = await fetch(
-				import.meta.env.VITE_SOCKET_URL + `/api/v1/rooms?game_type=${gameConfig.id}`
-			);
-
-			if (!response.ok) {
-				const errorData = await response.json().catch(() => ({ message: 'Failed to fetch rooms' }));
-				throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
-			}
-
-			const data = await response.json();
-			availableRooms = data;
-		} catch (error) {
-			console.error('Error loading rooms:', error);
-			errorLoadingRooms = error instanceof Error ? error.message : 'An unknown error occurred.';
-			availableRooms = [];
-		} finally {
-			isLoadingRooms = false;
-		}
-	}
 
 	async function handleRoomCreation(options: {
 		Name: string;
@@ -89,85 +58,70 @@
 			isCreatingRoom = false;
 		}
 	}
-
-	// Listen for real-time room list updates
-	$effect(() => {
-		if ($roomListUpdates && $roomListUpdates.game_type === gameConfig.id) {
-			availableRooms = $roomListUpdates.rooms;
-			isLoadingRooms = false;
-		}
-	});
-
-	onMount(() => {
-		loadRooms();
-	});
 </script>
 
-<ol class=" mb-6 flex items-center gap-4">
-	<li><a class="opacity-60 hover:underline" href="/play">Play</a></li>
-	<li class="opacity-50" aria-hidden="true">&rsaquo;</li>
-	<li>
-		<a class="text-blue-400 hover:underline" href={`/play/${gameConfig.path}`}
-			>{gameConfig.displayName}</a
-		>
-	</li>
-</ol>
-
-<div class="flex flex-col gap-4 lg:flex-row">
-	<div class="w-full lg:w-3/5">
-		{#if $displayName}
-			<div class="flex flex-col gap-3 lg:flex-row">
-				<CreateRoomForm {gameConfig} displayName={$displayName} onRoomCreate={handleRoomCreation} />
-				<div class="w-full bg-zinc-900 text-amber-300">
-					<h3 class="font-bold">NOTE</h3>
-					<p>
-						Currently if you want to play vs yourself you will have to open two-players.org in new
-						tab and look for your room or copy and paste the room link when you create it to get in
-						directly.
-					</p>
-				</div>
+<div class="flex flex-col gap-6 lg:min-h-[calc(100dvh-4rem)] lg:flex-row">
+	<div class="min-w-0 flex-1">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+			<h1 class="app-heading text-3xl text-zinc-200">{gameConfig.displayName}</h1>
+			<div class="flex flex-wrap gap-1">
+				<Badge>{gameConfig.kind}</Badge>
+				{#each gameConfig.tags as tag (tag)}
+					<Badge>{tag}</Badge>
+				{/each}
+				<Badge>{gameConfig.boardSize}</Badge>
 			</div>
+		</div>
+
+		<nav class="mt-3 mb-6 flex overflow-x-auto border-b-1 border-zinc-700" aria-label="Game modes">
+			{#each GAME_MODES as mode (mode.id)}
+				{#if gameConfig.modes.includes(mode.id)}
+					<a
+						href={mode.id === 'online' ? page.url.pathname : `?mode=${mode.id}`}
+						data-sveltekit-noscroll
+						data-sveltekit-replacestate
+						aria-current={activeMode === mode.id ? 'page' : undefined}
+						class="-mb-px border-b-2 px-4 py-2 whitespace-nowrap {activeMode === mode.id
+							? 'border-blue-400 text-zinc-200'
+							: 'border-transparent text-zinc-400 hover:text-zinc-200'}">{mode.label}</a
+					>
+				{:else}
+					<span
+						class="cursor-not-allowed px-4 py-2 whitespace-nowrap text-zinc-600"
+						title="Coming soon">{mode.label} (soon)</span
+					>
+				{/if}
+			{/each}
+		</nav>
+
+		{#if activeMode === 'solo' && module?.rules}
+			<SoloGame {module} />
 		{:else}
-			<div
-				class="flex w-full items-center justify-center border-2 border-zinc-500 p-4 md:max-w-120"
-			>
-				<p class="text-zinc-400">Initializing...</p>
+			{#if $displayName}
+				<CreateRoomForm {gameConfig} displayName={$displayName} onRoomCreate={handleRoomCreation} />
+			{:else}
+				<div
+					class="flex w-full items-center justify-center border-2 border-zinc-500 p-4 md:max-w-120"
+				>
+					<p class="text-zinc-400">Initializing...</p>
+				</div>
+			{/if}
+
+			<div class="mt-8">
+				<RoomsTable gameId={gameConfig.id} emptyText="No open rooms for this game. Create one!" />
 			</div>
 		{/if}
-
-		<section class="my-8">
-			<Collapsible title="Available rooms">
-				{#if isLoadingRooms}
-					<div class="w-full p-8 text-center">
-						<p class="text-zinc-400">Loading rooms...</p>
-					</div>
-				{:else if errorLoadingRooms}
-					<div class="w-full p-8 text-center">
-						<p class="text-error-500">Error: {errorLoadingRooms}</p>
-						<button type="button" class="btn preset-outline-blue mt-4" onclick={loadRooms}
-							>Try again</button
-						>
-					</div>
-				{:else if availableRooms.length > 0}
-					{#each availableRooms as room (room.id)}
-						<RoomCard {room} showGameType={false} />
-					{/each}
-				{:else}
-					<div class="w-full p-8 text-center">
-						<p class="text-zinc-400">No public rooms available. Create one!</p>
-					</div>
-				{/if}
-			</Collapsible>
-		</section>
 	</div>
 
-	<div class="w-full lg:w-2/5">
+	<aside
+		class="order-last border-zinc-700 lg:order-first lg:-mt-4 lg:-mb-12 lg:w-80 lg:shrink-0 lg:border-r-1 lg:pt-4 lg:pb-12 xl:w-96"
+	>
 		<GameInfo {gameConfig} />
-	</div>
+	</aside>
 </div>
 
 {#if isCreatingRoom}
 	<div class="fixed inset-0 z-10 flex items-center justify-center bg-black/50 opacity-80">
-		<p class="lora-700 text-xl">Creating room...</p>
+		<p class="app-heading text-xl">Creating room...</p>
 	</div>
 {/if}

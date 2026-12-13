@@ -1,6 +1,6 @@
 <div class="mx-auto max-w-4xl">
 	<div class="mb-6 border-b-1 border-zinc-700 pb-2">
-		<h1 class="lora-700 text-3xl text-zinc-200">Terms of Service</h1>
+		<h1 class="app-heading text-3xl text-zinc-200">Terms of Service</h1>
 		<p class="mt-2 text-sm text-zinc-500">Last updated: November 2025</p>
 	</div>
 
@@ -8,25 +8,23 @@
 		<section>
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">Acceptance of Terms</h2>
 			<p class="text-zinc-400">
-				By accessing and using two-players.org, you agree to be bound by these Terms of Service.
-				If you do not agree to these terms, please do not use this service.
+				By accessing and using two-players.org, you agree to be bound by these Terms of Service. If
+				you do not agree to these terms, please do not use this service.
 			</p>
 		</section>
 
 		<section>
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">Description of Service</h2>
 			<p class="text-zinc-400">
-				two-players.org is a free, open-source platform for playing combinatorial games online.
-				The service provides real-time multiplayer gameplay for games including Tic-Tac-Toe,
+				two-players.org is a free, open-source platform for playing combinatorial games online. The
+				service provides real-time multiplayer gameplay for games including Tic-Tac-Toe,
 				Domineering, and Nim. No registration or account creation is required.
 			</p>
 		</section>
 
 		<section>
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">User Conduct</h2>
-			<p class="mb-3 text-zinc-400">
-				You agree to use the service responsibly and not to:
-			</p>
+			<p class="mb-3 text-zinc-400">You agree to use the service responsibly and not to:</p>
 			<ul class="list-disc space-y-1 pl-6 text-zinc-400">
 				<li>Use offensive, abusive, or harassing language in chat messages</li>
 				<li>Spam or flood chat (limited to 5 messages per 10 seconds)</li>
@@ -52,9 +50,9 @@
 		<section>
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">Game Rooms</h2>
 			<p class="text-zinc-400">
-				You may create public or private game rooms. Public rooms appear in the room list for
-				others to join. Private rooms are only accessible via direct link. Rooms are automatically
-				deleted when the host leaves or all players disconnect.
+				You may create public or private game rooms. Public rooms appear in the room list for others
+				to join. Private rooms are only accessible via direct link. Rooms are automatically deleted
+				when the host leaves or all players disconnect.
 			</p>
 		</section>
 
@@ -70,9 +68,10 @@
 		<section>
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">Limitation of Liability</h2>
 			<p class="text-zinc-400">
-				two-players.org and its maintainers shall not be liable for any direct, indirect, incidental,
-				special, consequential, or exemplary damages resulting from your use or inability to use the
-				service, including but not limited to loss of data or service interruptions.
+				two-players.org and its maintainers shall not be liable for any direct, indirect,
+				incidental, special, consequential, or exemplary damages resulting from your use or
+				inability to use the service, including but not limited to loss of data or service
+				interruptions.
 			</p>
 		</section>
 
@@ -97,8 +96,8 @@
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">Changes to Terms</h2>
 			<p class="text-zinc-400">
 				We reserve the right to modify these Terms of Service at any time. Changes will be effective
-				immediately upon posting. Your continued use of the service after changes constitutes acceptance
-				of the modified terms.
+				immediately upon posting. Your continued use of the service after changes constitutes
+				acceptance of the modified terms.
 			</p>
 		</section>
 
@@ -107,7 +106,7 @@
 			<p class="text-zinc-400">
 				If you have any questions about these Terms of Service, please contact us at
 				<a href="mailto:twoplayers@tutamail.com" class="text-blue-400 hover:underline">
-				    admin@two-players.org
+					admin@two-players.org
 				</a>.
 			</p>
 		</section>

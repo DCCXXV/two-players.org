@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { you } from '$lib/you';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { GameConfig } from '$lib/config/games';
@@ -6,7 +7,6 @@
 		isConnected,
 		displayName,
 		sendWebSocketMessage,
-		players,
 		gameState,
 		roomClosedMessage,
 		leftRoomData,
@@ -17,7 +17,10 @@
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import GameChat from '$lib/components/game/GameChat.svelte';
 	import { Volume2, VolumeX, Link } from 'lucide-svelte';
-	import type { Snippet } from 'svelte';
+	import { getGameModule } from '$lib/games';
+	import type { Side } from '$lib/games/types';
+	import SideMarker from './SideMarker.svelte';
+	import StatusLine from './StatusLine.svelte';
 
 	interface Room {
 		id: string;
@@ -28,11 +31,12 @@
 		gameConfig: GameConfig;
 		room: Room;
 		error?: string;
-		boardComponent: Snippet<[any]>;
-		gameStatusComponent: Snippet<[any]>;
 	}
 
-	let { gameConfig, room, error, boardComponent, gameStatusComponent }: Props = $props();
+	let { gameConfig, room, error }: Props = $props();
+
+	const module = getGameModule(gameConfig.id)!;
+	const SIDES: Side[] = [0, 1];
 
 	let hasJoined = $state(false);
 	let moveSoundPlayer1: HTMLAudioElement;
@@ -112,15 +116,9 @@
 
 	$effect(() => {
 		if ($leftRoomData) {
-			const gameType = $leftRoomData.gameType;
+			const gameType = $leftRoomData.gameType || gameConfig.id;
 			$leftRoomData = null;
-			const config =
-				gameType === 'tic-tac-toe'
-					? 'tic-tac-toe'
-					: gameType === 'domineering'
-						? 'domineering'
-						: 'dots-and-boxes';
-			goto(`/play/${config}`);
+			goto(`/play/${gameType}`);
 		}
 	});
 
@@ -144,7 +142,22 @@
 		}
 	});
 
-	let myTurn = $derived($gameState?.players[$gameState?.game.currentTurn] === $displayName);
+	let mySide = $derived.by((): Side | null => {
+		const index = $gameState?.players.indexOf($displayName) ?? -1;
+		return index === 0 || index === 1 ? index : null;
+	});
+	let waiting = $derived(($gameState?.players.filter(Boolean).length ?? 0) < 2);
+	let myTurn = $derived(mySide !== null && $gameState?.game.currentTurn === mySide);
+	let names = $derived(
+		SIDES.map((side) => {
+			const name = $gameState?.players[side];
+			return name ? $you.name(name) : 'Waiting...';
+		}) as [string, string]
+	);
+
+	function sendMove(move: unknown) {
+		sendWebSocketMessage({ type: 'make_move', payload: move });
+	}
 
 	function handleRematch() {
 		sendWebSocketMessage({ type: 'rematch_request' });
@@ -184,23 +197,11 @@
 		<a href={`/play/${gameConfig.path}`} class="bg-blue-400">Go to Lobby</a>
 	</div>
 {:else if $gameState}
-	<ol class="mb-6 flex items-center gap-4">
-		<li><a class="opacity-60 hover:underline" href="/play">Play</a></li>
-		<li class="opacity-50" aria-hidden="true">&rsaquo;</li>
-		<li>
-			<a class="opacity-60 hover:underline" href={`/play/${gameConfig.path}`}
-				>{gameConfig.displayName}</a
-			>
-		</li>
-		<li class="opacity-50" aria-hidden="true">&rsaquo;</li>
-		<li><span class="text-blue-400">Game room</span></li>
-	</ol>
-
 	<div class="mb-4 flex items-center justify-between">
 		<div class="flex items-center gap-3">
-			<h1 class="text-3xl text-blue-400">{room.name}</h1>
+			<h1 class="text-3xl text-blue-400">{$you.room(room.name)}</h1>
 			<button
-				on:click={toggleMute}
+				onclick={toggleMute}
 				class="rounded-0 flex items-center justify-center bg-transparent p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-blue-400"
 				aria-label={isMuted ? 'Unmute sounds' : 'Mute sounds'}
 			>
@@ -212,8 +213,8 @@
 			</button>
 		</div>
 		<button
-			on:click={handleLeaveRoom}
-			class="rounded-0 cursor-pointer border-r-2 border-b-2 border-red-900 bg-red-400 px-4 py-2 text-sm font-bold text-red-950 transition-colors hover:bg-red-500"
+			onclick={handleLeaveRoom}
+			class="rounded-0 cursor-pointer bg-red-400 px-4 py-2 text-sm font-bold text-red-950 transition-colors hover:bg-red-500"
 		>
 			Leave Room
 		</button>
@@ -224,26 +225,14 @@
 			<Collapsible title="Players">
 				{#if $gameState?.players?.length > 0}
 					<div class="w-full border-b-1 border-zinc-700 bg-zinc-900">
-						<div class="flex border-b-1 border-zinc-700">
-							<div
-								class="w-10 border-r-1 border-zinc-700 bg-zinc-900 p-2 text-center font-bold text-blue-400"
-							>
-								<span>{gameConfig.playerSymbols[0]}</span>
+						{#each SIDES as side (side)}
+							<div class="flex {side === 0 ? 'border-b-1 border-zinc-700' : ''}">
+								<div class="w-10 border-r-1 border-zinc-700 p-2 text-center">
+									<SideMarker {module} {side} />
+								</div>
+								<div class="w-full p-2 text-zinc-200">{names[side]}</div>
 							</div>
-							<div class="w-full bg-zinc-900 p-2">
-								<span class="text-zinc-200">{$gameState.players[0] || 'Waiting...'}</span>
-							</div>
-						</div>
-						<div class="flex">
-							<div
-								class="w-10 border-r-1 border-zinc-700 bg-zinc-900 p-2 text-center font-bold text-red-400"
-							>
-								<span>{gameConfig.playerSymbols[1]}</span>
-							</div>
-							<div class="w-full bg-zinc-900 p-2">
-								<span class="text-zinc-200">{$gameState.players[1] || 'Waiting...'}</span>
-							</div>
-						</div>
+						{/each}
 					</div>
 					{#if $gameState.game.winner != ''}
 						<div class="mt-4 w-full">
@@ -256,8 +245,8 @@
 					{:else if showCopyLinkButton}
 						<div class="mt-4 w-full">
 							<button
-								on:click={handleCopyLink}
-								class="w-full cursor-pointer border-r-2 border-b-2 border-blue-900 bg-blue-400 p-2 text-xl font-bold text-blue-950 transition-colors hover:bg-blue-500"
+								onclick={handleCopyLink}
+								class="w-full cursor-pointer bg-blue-400 p-2 text-xl font-bold text-blue-950 transition-colors hover:bg-blue-500"
 								aria-label="Copy room link"
 							>
 								<span class="flex items-center justify-center gap-2">
@@ -287,8 +276,8 @@
 					>
 						<div class="w-full border-b-1 border-zinc-700 bg-zinc-950 p-1">
 							<ul class="text-sm text-zinc-200">
-								{#each $gameState.spectators as spectator}
-									<li class="py-1">{spectator}</li>
+								{#each $gameState.spectators as spectator (spectator)}
+									<li class="py-1">{$you.name(spectator)}</li>
 								{/each}
 							</ul>
 						</div>
@@ -297,14 +286,15 @@
 			{/if}
 		</div>
 
-		<div class="w-full md:w-2/5">
-			{@render boardComponent({
-				gameState: $gameState,
-				myTurn,
-				disabled: !myTurn || !!$gameState.game.winner
-			})}
-			<div class="mt-2">
-				{@render gameStatusComponent({ gameState: $gameState, myTurn })}
+		<div class="w-full {module.wide ? 'md:w-1/2' : 'md:w-2/5'}">
+			<module.View
+				state={$gameState.game}
+				side={mySide}
+				disabled={waiting || !myTurn || !!$gameState.game.winner}
+				onMove={sendMove}
+			/>
+			<div class="mt-4">
+				<StatusLine {module} state={$gameState.game} {names} {waiting} />
 			</div>
 		</div>
 		<div class="w-full md:w-1/4">
@@ -315,7 +305,7 @@
 	</div>
 {:else}
 	<div class="text-center">
-		<h1 class="lora-700 text-warning-400 text-3xl">Loading Room...</h1>
+		<h1 class="app-heading text-warning-400 text-3xl">Loading Room...</h1>
 		<p class="mb-4 text-zinc-400">Connecting to the room, please wait.</p>
 		<p class="text-sm text-zinc-500">
 			If this is taking too long, you can

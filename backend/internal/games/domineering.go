@@ -1,19 +1,18 @@
 package games
 
-import (
-	"fmt"
-)
+import "encoding/json"
 
 func init() {
 	RegisterGame("domineering", NewDomineering)
 }
 
+const domineeringSize = 8
+
+var domineeringSymbols = [2]string{"H", "V"}
+
 type Domineering struct {
-	Board         [8][8]string `json:"board"`
-	CurrentTurn   int          `json:"currentTurn"`
-	Winner        string       `json:"winner"`
-	playerSymbols [2]string
-	moves         int
+	Turn
+	Board [domineeringSize][domineeringSize]string `json:"board"`
 }
 
 func NewDomineering() (Game, error) {
@@ -22,129 +21,80 @@ func NewDomineering() (Game, error) {
 	return d, nil
 }
 
-func (d *Domineering) HandleMove(playerIndex int, move any) error {
-	if d.IsGameOver() {
-		return fmt.Errorf("game is already over")
+func (d *Domineering) HandleMove(playerIndex int, raw json.RawMessage) error {
+	if err := d.check(playerIndex); err != nil {
+		return err
+	}
+	move, err := decodeMove[struct {
+		Row *int `json:"row"`
+		Col *int `json:"col"`
+	}](raw)
+	if err != nil {
+		return err
+	}
+	row, err := required(move.Row, "row")
+	if err != nil {
+		return err
+	}
+	col, err := required(move.Col, "col")
+	if err != nil {
+		return err
+	}
+	if !inRange(row, domineeringSize) || !inRange(col, domineeringSize) {
+		return ErrOutOfBounds
 	}
 
-	if playerIndex != d.CurrentTurn {
-		return fmt.Errorf("it's not your turn")
+	symbol := domineeringSymbols[playerIndex]
+	row2, col2 := domineeringPartner(symbol, row, col)
+	if d.Board[row][col] != "" || d.Board[row2][col2] != "" {
+		return ErrOccupied
 	}
+	d.Board[row][col] = symbol
+	d.Board[row2][col2] = symbol
 
-	moveData, ok := move.(map[string]any)
-	if !ok {
-		return fmt.Errorf("invalid move format")
-	}
-
-	rowFloat, ok := moveData["row"].(float64)
-
-	if !ok {
-		return fmt.Errorf("row must be a number")
-	}
-
-	colFloat, ok := moveData["col"].(float64)
-
-	if !ok {
-		return fmt.Errorf("col must be a number")
-	}
-
-	row := int(rowFloat)
-	col := int(colFloat)
-
-	if row < 0 || row > 7 || col < 0 || col > 7 {
-		return fmt.Errorf("out of bounds")
-	}
-
-	symbol := d.playerSymbols[playerIndex]
-
-	if symbol == "H" {
-		if col == 7 {
-			if d.Board[row][col] != "" || d.Board[row][col-1] != "" {
-				return fmt.Errorf("cell is already occupied")
-			}
-			d.Board[row][col] = symbol
-			d.Board[row][col-1] = symbol
-		} else {
-			if d.Board[row][col] != "" || d.Board[row][col+1] != "" {
-				return fmt.Errorf("cell is already occupied")
-			}
-			d.Board[row][col] = symbol
-			d.Board[row][col+1] = symbol
-		}
-	} else if symbol == "V" {
-		if row == 7 {
-			if d.Board[row][col] != "" || d.Board[row-1][col] != "" {
-				return fmt.Errorf("cell is already occupied")
-			}
-			d.Board[row][col] = symbol
-			d.Board[row-1][col] = symbol
-		} else {
-			if d.Board[row][col] != "" || d.Board[row+1][col] != "" {
-				return fmt.Errorf("cell is already occupied")
-			}
-			d.Board[row][col] = symbol
-			d.Board[row+1][col] = symbol
-		}
-	}
-
-	d.moves++
-
-	if d.checkWinner(symbol) {
+	if !d.hasValidMoves(domineeringSymbols[1-playerIndex]) {
 		d.Winner = symbol
 	}
-
-	d.CurrentTurn = (d.CurrentTurn + 1) % 2
-
+	d.pass()
 	return nil
+}
+
+func domineeringPartner(symbol string, row, col int) (int, int) {
+	last := domineeringSize - 1
+	if symbol == "H" {
+		if col == last {
+			return row, col - 1
+		}
+		return row, col + 1
+	}
+	if row == last {
+		return row - 1, col
+	}
+	return row + 1, col
+}
+
+func (d *Domineering) hasValidMoves(symbol string) bool {
+	for r := range domineeringSize {
+		for c := range domineeringSize {
+			if d.Board[r][c] != "" {
+				continue
+			}
+			if symbol == "H" && c+1 < domineeringSize && d.Board[r][c+1] == "" {
+				return true
+			}
+			if symbol == "V" && r+1 < domineeringSize && d.Board[r+1][c] == "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (d *Domineering) GetGameState() any {
 	return d
 }
 
-func (d *Domineering) IsGameOver() bool {
-	return d.Winner != ""
-}
-
-func (d *Domineering) GetWinner() string {
-	return d.Winner
-}
-
 func (d *Domineering) Reset() {
-	d.Board = [8][8]string{}
-	for i := range d.Board {
-		for j := range d.Board[i] {
-			d.Board[i][j] = ""
-		}
-	}
-	d.CurrentTurn = 0
-	d.Winner = ""
-	d.playerSymbols = [2]string{"H", "V"}
-	d.moves = 0
-}
-
-func (d *Domineering) checkWinner(symbol string) bool {
-	otherPlayerSymbol := "V"
-	if symbol == "V" {
-		otherPlayerSymbol = "H"
-	}
-
-	return !d.hasValidMoves(otherPlayerSymbol)
-}
-
-func (d *Domineering) hasValidMoves(symbol string) bool {
-	for r := range d.Board {
-		for c := range d.Board[r] {
-			if symbol == "H" {
-				if c+1 < 8 && d.Board[r][c] == "" && d.Board[r][c+1] == "" {
-					return true
-				}
-			} else {
-				if r+1 < 8 && d.Board[r][c] == "" && d.Board[r+1][c] == "" {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	d.resetTurn()
+	d.Board = [domineeringSize][domineeringSize]string{}
 }

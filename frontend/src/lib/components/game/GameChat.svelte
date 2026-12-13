@@ -42,18 +42,13 @@
 </script>
 
 <div class="flex h-full flex-col">
-	<div
-		class="flex items-center justify-between border-b-1 border-zinc-700 bg-zinc-800 px-3 py-2"
-	>
+	<div class="flex items-center justify-between border-b-1 border-zinc-700 bg-zinc-800 px-3 py-2">
 		<span class="text-2xl text-zinc-400">
 			<span class="text-blue-400">#</span> Chat <span class="text-red-400">#</span>
 		</span>
 	</div>
 
-	<div
-		bind:this={chatContainer}
-		class="flex-1 overflow-y-auto border-zinc-700 bg-zinc-900 p-1"
-	>
+	<div bind:this={chatContainer} class="flex-1 overflow-y-auto border-zinc-700 bg-zinc-900 p-1">
 		{#if $chatMessages.length === 0}
 			<div class="flex h-full items-center justify-center">
 				<p class="text-sm text-zinc-500">No messages yet...</p>
@@ -77,7 +72,7 @@
 							</span>
 							<span class="text-xs text-zinc-500">{formatTime(message.timestamp)}</span>
 						</div>
-						<p class="break-words text-sm text-zinc-200">{message.message}</p>
+						<p class="text-sm break-words text-zinc-200">{message.message}</p>
 					</div>
 				{/each}
 			</div>
@@ -91,12 +86,12 @@
 				bind:value={messageInput}
 				onkeypress={handleKeyPress}
 				placeholder="Type a message..."
-				class="flex-1 rounded-0 border-0 border-b-1 border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-200 placeholder-zinc-600 focus:border-blue-400 focus:ring-0"
+				class="rounded-0 flex-1 border-0 border-b-1 border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-200 placeholder-zinc-600 focus:border-blue-400 focus:ring-0"
 			/>
 			<button
 				onclick={sendMessage}
 				disabled={!messageInput.trim()}
-				class="rounded-0 flex items-center gap-1 border-b-2 border-r-2 border-blue-900 bg-blue-400 px-3 py-2 text-sm font-bold text-zinc-950 transition-colors hover:bg-blue-500 disabled:border-zinc-800 disabled:bg-zinc-800 disabled:text-zinc-600"
+				class="rounded-0 flex items-center gap-1 bg-blue-400 px-3 py-2 text-sm font-bold text-zinc-950 transition-colors hover:bg-blue-500 disabled:border-zinc-800 disabled:bg-zinc-800 disabled:text-zinc-600"
 			>
 				<Send size={16} />
 			</button>

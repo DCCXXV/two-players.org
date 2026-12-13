@@ -2,10 +2,11 @@ package handlers
 
 import (
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 
+	"github.com/DCCXXV/twoplayers/backend/internal/games"
 	appLogger "github.com/DCCXXV/twoplayers/backend/internal/logger"
 	"github.com/DCCXXV/twoplayers/backend/internal/service"
 	"github.com/gin-gonic/gin"
@@ -42,6 +43,11 @@ func (h *HTTPHandler) CreateRoom(c *gin.Context) {
 	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
 		h.logger.Warn("Bad request to create room", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body: " + err.Error()})
+		return
+	}
+
+	if !games.Exists(req.GameType) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown game_type"})
 		return
 	}
 
@@ -111,44 +117,22 @@ func (h *HTTPHandler) GetRoom(c *gin.Context) {
 	c.JSON(http.StatusOK, room)
 }
 
-func (h *HTTPHandler) DeleteRoom(c *gin.Context) {
-	ctx := c.Request.Context()
-	roomIDStr := c.Param("roomId")
-
-	roomID, err := uuid.Parse(roomIDStr)
-	if err != nil {
-		h.logger.Warn("Invalid room ID format in URL for delete", "room_id", roomIDStr, "error", err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid room ID format"})
-		return
-	}
-
-	err = h.roomService.DeleteRoom(ctx, roomID)
-	if err != nil {
-		h.logger.Error("Failed to delete room", "room_id", roomIDStr, "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete room"})
-		return
-	}
-
-	h.logger.Info("Room deleted successfully", "room_id", roomIDStr)
-	c.Status(http.StatusNoContent)
-}
-
 func (h *HTTPHandler) ListPublicRooms(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	gameType := c.Query("game_type")
-	if gameType == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "game_type query parameter is required"})
+	if gameType != "" && !games.Exists(gameType) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown game_type"})
 		return
 	}
 
-	limit := int32(20)
+	limit := int32(50)
 	offset := int32(0)
-	if l := c.Query("limit"); l != "" {
-		fmt.Sscanf(l, "%d", &limit)
+	if l, err := strconv.Atoi(c.Query("limit")); err == nil {
+		limit = int32(min(max(l, 1), 200))
 	}
-	if o := c.Query("offset"); o != "" {
-		fmt.Sscanf(o, "%d", &offset)
+	if o, err := strconv.Atoi(c.Query("offset")); err == nil {
+		offset = int32(max(o, 0))
 	}
 
 	rooms, err := h.roomService.ListPublicRoomsWithPlayers(ctx, gameType, limit, offset)

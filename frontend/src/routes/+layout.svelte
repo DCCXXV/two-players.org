@@ -1,7 +1,13 @@
 <script lang="ts">
+	import { you } from '$lib/you';
 	import '../app.css';
 	import { page as pageStore } from '$app/state';
 	import { onMount } from 'svelte';
+	import HeaderWave from '$lib/components/ui/HeaderWave.svelte';
+	import Footer from '$lib/components/ui/Footer.svelte';
+	import PageMeta from '$lib/components/ui/PageMeta.svelte';
+	import { GAME_CONFIGS } from '$lib/config/games';
+	import { initTheme } from '$lib/theme';
 	import {
 		connectWebSocket,
 		disconnectWebSocket,
@@ -11,7 +17,6 @@
 		updateDisplayName
 	} from '$lib/socketStore';
 
-	let menuOpen = $state(false);
 	let showNameModal = $state(false);
 	let tempName = $state('');
 
@@ -40,6 +45,7 @@
 	}
 
 	onMount(() => {
+		initTheme();
 		console.log('Layout onMount: Attempting to call connectWebSocket...');
 		connectWebSocket();
 
@@ -59,118 +65,82 @@
 		};
 	});
 
-	let { children, data } = $props();
+	let { children } = $props();
+
+	const STATIC_PAGES: Record<string, string> = {
+		contact: 'Contact',
+		'privacy-policy': 'Privacy Policy',
+		'terms-of-service': 'Terms of Service'
+	};
+
+	let crumbs = $derived.by(() => {
+		const [section, gameId, roomId] = pageStore.url.pathname.split('/').filter(Boolean);
+		if (section && STATIC_PAGES[section]) return [{ label: STATIC_PAGES[section] }];
+		const game = section === 'play' && gameId ? GAME_CONFIGS[gameId] : undefined;
+		if (!game) return [];
+		const list: { label: string; href?: string }[] = [
+			{ label: game.displayName, href: `/play/${game.path}` }
+		];
+		if (roomId)
+			list.push({
+				label: pageStore.data.room?.name ? $you.room(pageStore.data.room.name) : 'Room'
+			});
+		return list;
+	});
 </script>
 
-<div class="titillium-web-light grid h-screen w-full grid-rows-[auto_1fr_auto]">
+<PageMeta meta={pageStore.data.meta} />
+
+<div class="app-font grid min-h-screen w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
 	<header
-		class="xl-landscape:px-16 relative flex min-h-12 flex-wrap justify-between gap-4 bg-linear-to-t from-zinc-900 to-zinc-800 px-4 py-2 sm:justify-between sm:py-0"
+		class="xl-landscape:px-16 flex min-h-12 items-center justify-between gap-4 bg-linear-to-t from-zinc-900 to-zinc-800 px-4"
 	>
-		<div class="flex w-full justify-between sm:w-auto">
+		<nav class="flex min-w-0 items-center gap-2" aria-label="Breadcrumb">
 			<a
-				class="lora-700 text-md me-6 pt-2 font-bold text-zinc-500 hover:brightness-80 md:text-2xl"
+				class="app-logo shrink-0 text-xl font-bold text-zinc-500 hover:brightness-80 md:text-2xl"
 				href="/"
 			>
 				<span class="text-blue-400">two</span><span class="text-zinc-500">-</span><span
 					class="text-red-400">players</span
 				>.org
 			</a>
-			<div class="flex items-center sm:hidden">
-				{#if $isConnected && $displayName}
-					<button
-						onclick={openNameModal}
-						class="lora-400 my-auto h-10 max-w-35 rounded-none border-0 bg-transparent text-center text-lg text-zinc-300 hover:text-blue-400 focus:ring-0"
+			{#each crumbs as crumb, index (crumb.label)}
+				{@const isLast = index === crumbs.length - 1}
+				<span class="text-zinc-600 {isLast ? '' : 'hidden sm:inline'}" aria-hidden="true">/</span>
+				{#if crumb.href && !isLast}
+					<a
+						href={crumb.href}
+						class="hidden truncate text-zinc-400 transition-colors hover:text-blue-400 sm:inline"
+						>{crumb.label}</a
 					>
-						{$displayName}
-					</button>
-				{:else if $isConnected}
-					<span class="mr-4 text-xl text-blue-400">Loading...</span>
+				{:else}
+					<span class="truncate text-zinc-200" aria-current="page">{crumb.label}</span>
 				{/if}
-				<button class="text-2xl text-zinc-200" onclick={() => (menuOpen = !menuOpen)}>
-					&#9776;
-				</button>
-			</div>
-		</div>
-		<nav
-			class="text-md absolute top-full left-0 z-10 w-full flex-col gap-2 border-2 border-zinc-500 text-zinc-200 opacity-90 sm:static sm:ms-4 sm:me-auto sm:flex sm:w-auto sm:flex-row sm:border-none"
-			class:hidden={!menuOpen}
-		>
-			<section
-				class="py-1.5-2 flex h-full flex-col justify-center px-8"
-				class:border-b-1={pageStore.url.pathname === '/'}
-				class:border-blue-400={pageStore.url.pathname === '/'}
-			>
-				<a
-					class="transition-colors duration-200 hover:text-blue-400"
-					class:text-blue-400={pageStore.url.pathname === '/'}
-					href="/"
-				>
-					ABOUT
-				</a>
-			</section>
-			<section
-				class="py-1.5-2 flex h-full flex-col justify-center px-8"
-				class:border-b-1={pageStore.url.pathname.startsWith('/play')}
-				class:border-blue-400={pageStore.url.pathname.startsWith('/play')}
-			>
-				<a
-					class="transition-colors duration-200 hover:text-blue-400"
-					class:text-blue-400={pageStore.url.pathname.startsWith('/play')}
-					href="/play"
-				>
-					PLAY
-				</a>
-			</section>
+			{/each}
 		</nav>
-		<div class="hidden gap-6 sm:flex">
-			{#if $isConnected && $displayName}
-				<button
-					onclick={openNameModal}
-					class="my-auto h-10 max-w-35 cursor-pointer rounded-none border-0 bg-transparent text-center text-lg text-zinc-300 hover:text-blue-400 focus:ring-0"
-				>
-					{$displayName}
-				</button>
-			{:else if $isConnected}
-				<span class="text-xl text-blue-400">Loading...</span>
-			{/if}
-		</div>
+		<HeaderWave />
+		{#if $isConnected && $displayName}
+			<button
+				onclick={openNameModal}
+				class="h-10 max-w-35 shrink-0 cursor-pointer truncate rounded-none border-0 bg-transparent text-zinc-300 hover:text-blue-400 focus:ring-0 sm:text-lg"
+			>
+				{$displayName}
+			</button>
+		{:else if $isConnected}
+			<span class="shrink-0 text-blue-400">Loading...</span>
+		{/if}
 	</header>
-	<div class="xl-landscape:px-16 mt-4 w-full bg-zinc-900 px-4">
+	<div class="xl-landscape:px-16 mt-4 min-h-[calc(100dvh-4rem)] w-full bg-zinc-900 px-4">
 		<main class="w-full">
 			{@render children()}
 		</main>
 	</div>
-	<footer class="mt-4 bg-zinc-900 p-4 text-center text-zinc-400 sm:p-8">
-		<nav class="flex flex-wrap justify-center gap-2 sm:gap-4">
-			<a href="/privacy-policy" class="transition-colors duration-200 hover:text-blue-400"
-				>Privacy Policy</a
-			>
-			<a href="/terms-of-service" class="transition-colors duration-200 hover:text-blue-400"
-				>Terms of Service</a
-			>
-			<a href="/contact" class="transition-colors duration-200 hover:text-blue-400">Contact</a>
-			<a
-				href="https://discord.gg/8s9NneBy"
-				target="_blank"
-				rel="noopener noreferrer"
-				class="transition-colors duration-200 hover:text-blue-400">Discord</a
-			>
-			<a
-				href="https://github.com/DCCXXV/two-players.org"
-				target="_blank"
-				rel="noopener noreferrer"
-				class="transition-colors duration-200 hover:text-blue-400">GitHub</a
-			>
-		</nav>
-		<p class="mt-4 text-sm">
-			&copy; {new Date().getFullYear()} two-players.org. All rights reserved.
-		</p>
-	</footer>
+	<Footer />
 </div>
 
 {#if showNameModal}
 	<div
-		class="titillium-web-light fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80"
+		class="app-font fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80"
 		onclick={closeNameModal}
 		onkeydown={handleModalKeydown}
 		role="button"

@@ -235,15 +235,6 @@ func (m *Manager) cleanupStaleRooms() {
 	}
 }
 
-func (m *Manager) getMaxPlayersForGame(gameType string) int {
-	switch gameType {
-	case "tic-tac-toe":
-		return 2
-	default:
-		return 2
-	}
-}
-
 func generateAliceOrBobName() string {
 	namePrefixes := []string{"Alice", "Bob"}
 	prefix := namePrefixes[rand.Intn(len(namePrefixes))]

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { GameConfig } from '$lib/config/games';
-	import Collapsible from '$lib/components/ui/Collapsible.svelte';
+	import { theme, gameplayGif } from '$lib/theme';
 
 	interface Props {
 		gameConfig: GameConfig;
@@ -9,32 +9,26 @@
 	let { gameConfig }: Props = $props();
 </script>
 
-<aside class="flex h-full flex-col">
-	<Collapsible title="About {gameConfig.displayName}">
-		<div class="bg-zinc-800 p-4 text-start">
-			<p class="mb-4 text-zinc-200">{gameConfig.description}</p>
+<div class="flex flex-col gap-4 py-1 text-sm lg:pr-5">
+	<h2 class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">How to play</h2>
 
-			{#if gameConfig.gameplayGif}
-				<div class="mb-4 w-full overflow-hidden">
-					<img
-						src={gameConfig.gameplayGif}
-						alt="{gameConfig.displayName} gameplay"
-						class="mx-auto h-auto w-2/3 border-2 border-zinc-700"
-					/>
-				</div>
-			{/if}
+	<p class="text-zinc-300">{gameConfig.description}</p>
 
-			<div class="mt-4">
-				<h3 class="mb-2 text-lg font-bold text-blue-400">Rules</h3>
-				<ul class="space-y-2">
-					{#each gameConfig.rules as rule, index (index)}
-						<li class="flex gap-2 text-sm text-zinc-200">
-							<span class="text-blue-300">{index + 1}.</span>
-							<span>{rule}</span>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		</div>
-	</Collapsible>
-</aside>
+	<img
+		src={gameplayGif(gameConfig.id, $theme)}
+		alt="{gameConfig.displayName} gameplay"
+		class="mx-auto w-full max-w-56"
+	/>
+
+	<ol class="flex flex-col gap-2">
+		{#each gameConfig.rules as rule, index (index)}
+			<li class="flex gap-2.5 text-zinc-300">
+				<span
+					class="flex h-5 w-5 shrink-0 items-center justify-center bg-zinc-800 text-xs text-zinc-400"
+					>{index + 1}</span
+				>
+				<span>{rule}</span>
+			</li>
+		{/each}
+	</ol>
+</div>

@@ -41,7 +41,7 @@
 	<form class="flex flex-col gap-4" onsubmit={handleCreateRoom}>
 		<input
 			name="roomName"
-			class="input lora-700 rounded-none border-0 border-b-1 border-zinc-500 bg-zinc-800 text-2xl text-blue-400 hover:border-blue-400 focus:ring-0"
+			class="input app-heading w-full min-w-0 rounded-none border-0 border-b-1 border-zinc-500 bg-zinc-800 text-2xl text-blue-400 hover:border-blue-400 focus:ring-0"
 			type="text"
 			placeholder="Name of the room"
 			bind:value={roomNameValue}
@@ -50,7 +50,7 @@
 		<div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center"></div>
 		<button
 			type="submit"
-			class="ms-auto w-50 cursor-pointer rounded-none bg-blue-400 border-b-2 border-r-2 border-blue-900 p-2 font-bold text-zinc-950"
+			class="ms-auto w-50 cursor-pointer rounded-none bg-blue-400 p-2 font-bold text-zinc-950"
 			disabled={!displayName || !roomNameValue.trim()}
 		>
 			Create room

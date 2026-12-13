@@ -13,6 +13,65 @@
 
 :root {
 	color-scheme: dark !important;
+	--color-zinc-950: #0f0e0c;
+	--color-zinc-900: #161512;
+	--color-zinc-800: #262421;
+	--color-zinc-700: #3a3835;
+	--color-zinc-600: #4f4c48;
+	--color-zinc-500: #6e6a64;
+	--color-zinc-400: #999590;
+	--color-zinc-300: #bababa;
+	--color-zinc-200: #d8d6d2;
+	--color-blue-300: #8dbaf7;
+	--color-blue-400: #5a9cf2;
+	--color-blue-500: #3f84e0;
+	--color-blue-800: #1b4378;
+	--color-blue-900: #132f55;
+	--color-blue-950: #0a1a30;
+	--color-red-300: #f08a84;
+	--color-red-400: #e8574f;
+	--color-red-500: #d03f37;
+	--color-red-900: #5e1a16;
+	--color-red-950: #2e0d0b;
+}
+
+:root[data-palette='indigo-gold'] {
+	--color-blue-300: #a5b0f6;
+	--color-blue-400: #7d8cf2;
+	--color-blue-500: #6070e0;
+	--color-blue-800: #2a3170;
+	--color-blue-900: #1d2250;
+	--color-blue-950: #10132d;
+	--color-red-300: #f3d185;
+	--color-red-400: #ecbb4a;
+	--color-red-500: #d4a131;
+	--color-red-900: #5a4413;
+	--color-red-950: #2d2209;
+}
+
+:root[data-palette='sage-plum'] {
+	--color-blue-300: #b2deab;
+	--color-blue-400: #8fca86;
+	--color-blue-500: #72b268;
+	--color-blue-800: #2e5229;
+	--color-blue-900: #20391d;
+	--color-blue-950: #121f10;
+	--color-red-300: #d5adeb;
+	--color-red-400: #bd86dc;
+	--color-red-500: #a46bc6;
+	--color-red-900: #482a5a;
+	--color-red-950: #24152d;
+}
+
+.app-font {
+	font-family: 'Inter', sans-serif;
+	font-weight: 400;
+}
+
+.app-heading,
+.app-logo {
+	font-family: 'STIX Two Text', serif;
+	font-weight: 600;
 }
 
 .lora-700 {

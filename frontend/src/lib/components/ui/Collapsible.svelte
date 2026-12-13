@@ -16,9 +16,7 @@
 		onclick={toggle}
 		class="flex w-full cursor-pointer items-center justify-between border-b-1 border-zinc-700 bg-zinc-800 px-3 py-2 text-left text-2xl text-zinc-300 transition-colors hover:bg-zinc-700"
 	>
-		<span
-			><span class="text-blue-400">#</span> {title} <span class="text-red-400">#</span></span
-		>
+		<span>{title}</span>
 		<span
 			class="text-lg transition-transform duration-75"
 			style:transform={isOpen ? 'rotate(-180deg)' : 'rotate(0deg)'}

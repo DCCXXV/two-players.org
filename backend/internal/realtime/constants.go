@@ -15,3 +15,5 @@ const (
 	// Maximum message size allowed from peer.
 	maxMessageSize = 512
 )
+
+const PlayersPerRoom = 2

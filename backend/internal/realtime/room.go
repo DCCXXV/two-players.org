@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -225,9 +226,14 @@ func (r *Room) broadcastRoomState() {
 		spectatorNames[i] = s.displayName
 	}
 
-	gameState := r.Game.GetGameState()
+	gameState, err := json.Marshal(r.Game.GetGameState())
 	rematchCount := len(r.rematchRequests)
 	r.mu.RUnlock()
+
+	if err != nil {
+		r.manager.logger.Error("Failed to marshal game state", "room_id", r.ID, "error", err)
+		return
+	}
 
 	roomState := map[string]any{
 		"roomId":         r.ID.String(),
@@ -238,7 +244,7 @@ func (r *Room) broadcastRoomState() {
 		"spectatorCount": len(spectators),
 		"maxPlayers":     r.MaxPlayers,
 		"canStart":       len(players) == r.MaxPlayers,
-		"game":           gameState,
+		"game":           json.RawMessage(gameState),
 		"rematchCount":   rematchCount,
 	}
 

@@ -1,22 +1,37 @@
+export type GameMode = 'online' | 'solo' | 'computer' | 'analysis';
+
+export const GAME_MODES: { id: GameMode; label: string; short: string }[] = [
+	{ id: 'online', label: 'Play online', short: 'Online' },
+	{ id: 'solo', label: 'Play solo', short: 'Solo' },
+	{ id: 'computer', label: 'vs Computer', short: 'AI' },
+	{ id: 'analysis', label: 'Analysis board', short: 'Analysis' }
+];
+
 export interface GameConfig {
 	id: string; // normalized lowercase with hyphens
 	displayName: string;
+	kind: 'impartial' | 'partizan';
+	tags: string[];
+	boardSize: string;
+	modes: GameMode[];
 	path: string;
 	description: string;
 	rules: string[];
-	gameplayGif?: string;
 	sounds: {
 		move1: string;
 		move2: string;
 		gameOver: string;
 	};
-	playerSymbols: [string, string];
 }
 
 export const GAME_CONFIGS: Record<string, GameConfig> = {
 	'tic-tac-toe': {
 		id: 'tic-tac-toe',
 		displayName: 'Tic-Tac-Toe',
+		kind: 'partizan',
+		tags: ['placement'],
+		boardSize: '3×3',
+		modes: ['online', 'solo'],
 		path: 'tic-tac-toe',
 		description:
 			"The classic 3x3 grid game where players alternate placing X's and O's, aiming to get three in a row.",
@@ -26,17 +41,19 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'Three in a row wins (horizontal, vertical, or diagonal)',
 			'Game ends in a draw if the board is full with no winner'
 		],
-		gameplayGif: '/img/tic-tac-toe.gif',
 		sounds: {
 			move1: '/sounds/move1.wav',
 			move2: '/sounds/move2.wav',
 			gameOver: '/sounds/gameOver.wav'
-		},
-		playerSymbols: ['X', 'O']
+		}
 	},
 	domineering: {
 		id: 'domineering',
 		displayName: 'Domineering',
+		kind: 'partizan',
+		tags: ['placement'],
+		boardSize: '8×8',
+		modes: ['online', 'solo'],
 		path: 'domineering',
 		description:
 			'A strategic blocking game where one player places horizontal dominoes and the other vertical, competing for space on the grid. The player who can no longer make a valid move loses.',
@@ -46,17 +63,19 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'Dominoes must occupy exactly 2 adjacent empty squares',
 			'You lose if you cannot make a valid move on your turn'
 		],
-		gameplayGif: '/img/domineering.gif',
 		sounds: {
 			move1: '/sounds/move1.wav',
 			move2: '/sounds/move2.wav',
 			gameOver: '/sounds/gameOver.wav'
-		},
-		playerSymbols: ['H', 'V']
+		}
 	},
 	'dots-and-boxes': {
 		id: 'dots-and-boxes',
 		displayName: 'Dots & Boxes',
+		kind: 'impartial',
+		tags: ['scoring'],
+		boardSize: '4×4 boxes',
+		modes: ['online', 'solo'],
 		path: 'dots-and-boxes',
 		description:
 			'Connect dots to form boxes and claim them. The player who completes the most boxes wins!',
@@ -66,17 +85,19 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'Completing a box earns you another turn',
 			'Most boxes claimed wins the game'
 		],
-		gameplayGif: '/img/dots-and-boxes.gif',
 		sounds: {
 			move1: '/sounds/move1.wav',
 			move2: '/sounds/move2.wav',
 			gameOver: '/sounds/gameOver.wav'
-		},
-		playerSymbols: ['P1', 'P2']
+		}
 	},
 	nim: {
 		id: 'nim',
 		displayName: 'Nim',
+		kind: 'impartial',
+		tags: ['taking', 'misère'],
+		boardSize: '21 sticks',
+		modes: ['online', 'solo'],
 		path: 'nim',
 		description:
 			'A strategic game starting with 21 sticks. Players take turns removing 1, 2, or 3 sticks. Force your opponent to take the last stick and win!',
@@ -86,17 +107,19 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'You cannot remove more than 3 sticks',
 			'You lose if you take the last stick'
 		],
-		gameplayGif: '/img/nim.gif',
 		sounds: {
 			move1: '/sounds/move1.wav',
 			move2: '/sounds/move2.wav',
 			gameOver: '/sounds/gameOver.wav'
-		},
-		playerSymbols: ['P1', 'P2']
+		}
 	},
 	'connect-four': {
 		id: 'connect-four',
 		displayName: 'Connect Four',
+		kind: 'partizan',
+		tags: ['placement'],
+		boardSize: '7×6',
+		modes: ['online', 'solo'],
 		path: 'connect-four',
 		description:
 			'Drop colored pieces into a 7x6 grid. Be the first to connect four of your discs in a row: horizontally, vertically, or diagonally!',
@@ -106,13 +129,165 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'Connect four pieces in a row to win',
 			'Game ends in a draw if the board is full with no winner'
 		],
-		gameplayGif: 'https://placehold.co/400x400/18181b/71717a?text=No+Assets+Yet',
 		sounds: {
 			move1: '/sounds/move1.wav',
 			move2: '/sounds/move2.wav',
 			gameOver: '/sounds/gameOver.wav'
-		},
-		playerSymbols: ['R', 'B']
+		}
+	},
+	hex: {
+		id: 'hex',
+		displayName: 'Hex',
+		kind: 'partizan',
+		tags: ['connection'],
+		boardSize: '11×11',
+		modes: ['online', 'solo'],
+		path: 'hex',
+		description:
+			'Connect your two sides of the rhombus with an unbroken chain of stones. Someone always wins: the board can never fill up without a connection.',
+		rules: [
+			'Circle connects the solid edges, top to bottom',
+			'Star connects the dotted edges, left to right',
+			'Place one stone per turn on any empty hexagon',
+			'Swap rule: on the second move, Star may take over the first stone instead of playing'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	amazons: {
+		id: 'amazons',
+		displayName: 'Amazons',
+		kind: 'partizan',
+		tags: ['movement', 'territory'],
+		boardSize: '10×10',
+		modes: ['online', 'solo'],
+		path: 'amazons',
+		description:
+			'Each turn, move one of your amazons like a chess queen, then shoot an arrow from it like a queen. Arrows burn squares for good. The player who cannot move loses.',
+		rules: [
+			'Move an amazon any distance in a straight or diagonal line',
+			'Amazons and arrows cannot pass through amazons or burned squares',
+			"After moving, shoot an arrow the same way from the amazon's new square",
+			'If you cannot move on your turn, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	cram: {
+		id: 'cram',
+		displayName: 'Cram',
+		kind: 'impartial',
+		tags: ['placement'],
+		boardSize: '7×7',
+		modes: ['online', 'solo'],
+		path: 'cram',
+		description:
+			'Domineering without sides: both players place dominoes either way. Whoever places the last domino wins.',
+		rules: [
+			'Place a domino on two empty adjacent squares',
+			'Either player may place horizontally or vertically',
+			'Hover toward a neighbouring square to choose the direction',
+			'If you cannot place a domino, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	snort: {
+		id: 'snort',
+		displayName: 'Snort',
+		kind: 'partizan',
+		tags: ['placement', 'coloring'],
+		boardSize: '6×7 grid',
+		modes: ['online', 'solo'],
+		path: 'snort',
+		description:
+			'Claim points of a grid one at a time. You may never claim a point next to one your opponent holds. The last player able to move wins.',
+		rules: [
+			'Claim any empty point on your turn',
+			"You cannot claim a point joined by a line to an opponent's point",
+			'Points next to your own are fine',
+			'If you cannot claim a point, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	col: {
+		id: 'col',
+		displayName: 'Col',
+		kind: 'partizan',
+		tags: ['placement', 'coloring'],
+		boardSize: '6×7 grid',
+		modes: ['online', 'solo'],
+		path: 'col',
+		description:
+			'A map-colouring game: claim points of a grid, but never next to one of your own. The last player able to move wins.',
+		rules: [
+			'Claim any empty point on your turn',
+			'You cannot claim a point joined by a line to one of your own',
+			"Points next to your opponent's are fine",
+			'If you cannot claim a point, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	clobber: {
+		id: 'clobber',
+		displayName: 'Clobber',
+		kind: 'partizan',
+		tags: ['capture'],
+		boardSize: '5×6',
+		modes: ['online', 'solo'],
+		path: 'clobber',
+		description:
+			'The board starts full of stones. Every move clobbers an enemy stone by stepping onto it. Whoever makes the last capture wins.',
+		rules: [
+			'Move one of your stones onto an orthogonally adjacent enemy stone',
+			'The enemy stone is removed; every move is a capture',
+			'Stones never move onto empty squares',
+			'If you cannot capture on your turn, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	hackenbush: {
+		id: 'hackenbush',
+		displayName: 'Hackenbush',
+		kind: 'partizan',
+		tags: ['graph'],
+		boardSize: '22–28 edges',
+		modes: ['online', 'solo'],
+		path: 'hackenbush',
+		description:
+			'Chop edges off a drawing rooted in the ground. Anything no longer connected to the ground falls away. Every game is a new drawing, balanced so neither side starts ahead. The player who cannot cut loses.',
+		rules: [
+			'Player 1 cuts the solid edges, Player 2 cuts the dotted edges',
+			'Cut one edge of your own on each turn',
+			'Edges cut off from the ground fall and are removed',
+			'If you have no edges left to cut, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
 	}
 };
 

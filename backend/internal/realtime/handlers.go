@@ -71,7 +71,7 @@ func (m *Manager) handleJoinRoom(client *Client, payload json.RawMessage) {
 			HostName:        dbRoom.HostDisplayName,
 			Game:            game,
 			manager:         m,
-			MaxPlayers:      m.getMaxPlayersForGame(dbRoom.GameType),
+			MaxPlayers:      PlayersPerRoom,
 			rematchRequests: make(map[uuid.UUID]bool),
 		}
 		m.rooms[room.ID] = room
@@ -84,6 +84,12 @@ func (m *Manager) handleJoinRoom(client *Client, payload json.RawMessage) {
 }
 
 func (c *Client) handleGameMove(payload json.RawMessage) {
+	room := c.currentRoom
+	if room == nil {
+		c.sendError("You are not in a room.")
+		return
+	}
+
 	var playerIndex int
 	switch c.role {
 	case "player_0":
@@ -95,18 +101,21 @@ func (c *Client) handleGameMove(payload json.RawMessage) {
 		return
 	}
 
-	var move any
-	if err := json.Unmarshal(payload, &move); err != nil {
-		c.sendError("Invalid move format.")
+	room.mu.Lock()
+	if room.getPlayerCountInternal() < room.MaxPlayers {
+		room.mu.Unlock()
+		c.sendError("Waiting for another player to join.")
 		return
 	}
+	err := room.Game.HandleMove(playerIndex, payload)
+	room.mu.Unlock()
 
-	if err := c.currentRoom.Game.HandleMove(playerIndex, move); err != nil {
+	if err != nil {
 		c.sendError(err.Error())
 		return
 	}
 
-	c.currentRoom.broadcastRoomState()
+	room.broadcastRoomState()
 }
 
 func (r *Room) handleRematch(client *Client) {

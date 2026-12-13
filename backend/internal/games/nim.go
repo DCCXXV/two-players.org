@@ -6,97 +6,59 @@ import (
 )
 
 func init() {
-	RegisterGame("nim", func() (Game, error) {
-		return NewNimGame(), nil
-	})
+	RegisterGame("nim", NewNimGame)
 }
+
+const nimSticks = 21
+
+var nimSymbols = [2]string{"P1", "P2"}
 
 type NimGame struct {
-	Sticks      int    `json:"sticks"`
-	CurrentTurn int    `json:"currentTurn"`
-	Winner      string `json:"winner"`
+	Turn
+	Sticks int `json:"sticks"`
 }
 
-func NewNimGame() *NimGame {
-	return &NimGame{
-		Sticks:      21,
-		CurrentTurn: 0,
-		Winner:      "",
-	}
+func NewNimGame() (Game, error) {
+	g := &NimGame{}
+	g.Reset()
+	return g, nil
 }
 
-func (g *NimGame) HandleMove(playerIndex int, move any) error {
-	if g.Winner != "" {
-		return errors.New("game is already over")
+func (g *NimGame) HandleMove(playerIndex int, raw json.RawMessage) error {
+	if err := g.check(playerIndex); err != nil {
+		return err
 	}
-
-	if playerIndex != g.CurrentTurn {
-		return errors.New("not your turn")
+	move, err := decodeMove[struct {
+		Sticks *int `json:"sticks"`
+	}](raw)
+	if err != nil {
+		return err
 	}
-
-	moveMap, ok := move.(map[string]interface{})
-	if !ok {
-		return errors.New("invalid move format")
+	sticks, err := required(move.Sticks, "sticks")
+	if err != nil {
+		return err
 	}
-
-	sticksToTake, ok := moveMap["sticks"].(float64)
-	if !ok {
-		return errors.New("invalid sticks value")
-	}
-
-	sticks := int(sticksToTake)
-
 	if sticks < 1 || sticks > 3 {
 		return errors.New("you can only take 1, 2, or 3 sticks")
 	}
-
 	if sticks > g.Sticks {
 		return errors.New("not enough sticks remaining")
 	}
 
 	g.Sticks -= sticks
-
 	if g.Sticks == 0 {
-		// whoever took the last stick loses, so the winner is the other player
-		winnerIndex := 1 - playerIndex
-		if winnerIndex == 0 {
-			g.Winner = "P1"
-		} else {
-			g.Winner = "P2"
-		}
+		g.Winner = nimSymbols[1-playerIndex]
 		return nil
 	}
-
-	g.CurrentTurn = 1 - g.CurrentTurn
+	g.pass()
 	return nil
 }
 
-func (g *NimGame) GetGameState() interface{} {
+func (g *NimGame) GetGameState() any {
 	return g
 }
 
-func (g *NimGame) IsGameOver() bool {
-	return g.Winner != ""
-}
-
-func (g *NimGame) GetWinner() string {
-	return g.Winner
-}
-
 func (g *NimGame) Reset() {
-	g.Sticks = 21
-	g.CurrentTurn = 0
-	g.Winner = ""
-}
-
-func (g *NimGame) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Sticks      int    `json:"sticks"`
-		CurrentTurn int    `json:"currentTurn"`
-		Winner      string `json:"winner"`
-	}{
-		Sticks:      g.Sticks,
-		CurrentTurn: g.CurrentTurn,
-		Winner:      g.Winner,
-	})
+	g.resetTurn()
+	g.Sticks = nimSticks
 }

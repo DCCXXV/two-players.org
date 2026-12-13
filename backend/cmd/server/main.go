@@ -66,7 +66,6 @@ func main() {
 		apiV1.GET("/rooms/:roomId", httpHandler.GetRoom)
 		apiV1.GET("/rooms", httpHandler.ListPublicRooms)
 		apiV1.GET("/connections", httpHandler.ListActiveConnections)
-		apiV1.DELETE("/rooms", httpHandler.DeleteRoom)
 	}
 
 	router.GET("/ws", wsHandler.HandleConnection)

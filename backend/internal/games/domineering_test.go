@@ -1,11 +1,13 @@
 package games
 
 import (
+	"encoding/json"
 	"testing"
 )
 
-func makeDomineeringMovePayload(col int, row int) any {
-	return map[string]any{"row": float64(row), "col": float64(col)}
+func makeDomineeringMovePayload(col int, row int) json.RawMessage {
+	payload, _ := json.Marshal(map[string]int{"row": row, "col": col})
+	return payload
 }
 
 func TestDomineering_HandleMove_ValidMove(t *testing.T) {

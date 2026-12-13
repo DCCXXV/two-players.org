@@ -1,19 +1,23 @@
 package games
 
-import (
-	"fmt"
-)
+import "encoding/json"
 
 func init() {
 	RegisterGame("tic-tac-toe", NewTicTacToe)
 }
 
+var ticTacToeSymbols = [2]string{"X", "O"}
+
+var ticTacToeLines = [8][3]int{
+	{0, 1, 2}, {3, 4, 5}, {6, 7, 8},
+	{0, 3, 6}, {1, 4, 7}, {2, 5, 8},
+	{0, 4, 8}, {2, 4, 6},
+}
+
 type TicTacToe struct {
-	Board         [9]string `json:"board"`
-	CurrentTurn   int       `json:"currentTurn"`
-	Winner        string    `json:"winner"`
-	playerSymbols [2]string
-	moves         int
+	Turn
+	Board [9]string `json:"board"`
+	moves int
 }
 
 func NewTicTacToe() (Game, error) {
@@ -22,88 +26,55 @@ func NewTicTacToe() (Game, error) {
 	return t, nil
 }
 
-func (t *TicTacToe) HandleMove(playerIndex int, move any) error {
-	if t.IsGameOver() {
-		return fmt.Errorf("game is already over")
+func (t *TicTacToe) HandleMove(playerIndex int, raw json.RawMessage) error {
+	if err := t.check(playerIndex); err != nil {
+		return err
+	}
+	move, err := decodeMove[struct {
+		CellIndex *int `json:"cellIndex"`
+	}](raw)
+	if err != nil {
+		return err
+	}
+	cell, err := required(move.CellIndex, "cellIndex")
+	if err != nil {
+		return err
+	}
+	if !inRange(cell, 9) {
+		return ErrOutOfBounds
+	}
+	if t.Board[cell] != "" {
+		return ErrOccupied
 	}
 
-	if playerIndex != t.CurrentTurn {
-		return fmt.Errorf("it's not your turn")
-	}
-
-	moveData, ok := move.(map[string]any)
-	if !ok {
-		return fmt.Errorf("invalid move format")
-	}
-
-	cellIndexFloat, ok := moveData["cellIndex"].(float64)
-	if !ok {
-		return fmt.Errorf("cellIndex must be a number")
-	}
-	cellIndex := int(cellIndexFloat)
-
-	if cellIndex < 0 || cellIndex > 8 {
-		return fmt.Errorf("cell index out of bounds")
-	}
-
-	if t.Board[cellIndex] != "" {
-		return fmt.Errorf("cell is already occupied")
-	}
-
-	symbol := t.playerSymbols[playerIndex]
-	t.Board[cellIndex] = symbol
+	symbol := ticTacToeSymbols[playerIndex]
+	t.Board[cell] = symbol
 	t.moves++
 
-	if t.checkWinner(symbol) {
+	if t.hasLine(symbol) {
 		t.Winner = symbol
-	} else if t.moves == 9 {
-		t.Winner = "draw"
+	} else if t.moves == len(t.Board) {
+		t.Winner = Draw
 	}
-
-	t.CurrentTurn = (t.CurrentTurn + 1) % 2
-
+	t.pass()
 	return nil
+}
+
+func (t *TicTacToe) hasLine(symbol string) bool {
+	for _, line := range ticTacToeLines {
+		if t.Board[line[0]] == symbol && t.Board[line[1]] == symbol && t.Board[line[2]] == symbol {
+			return true
+		}
+	}
+	return false
 }
 
 func (t *TicTacToe) GetGameState() any {
 	return t
 }
 
-func (t *TicTacToe) IsGameOver() bool {
-	return t.Winner != ""
-}
-
-func (t *TicTacToe) GetWinner() string {
-	return t.Winner
-}
-
 func (t *TicTacToe) Reset() {
+	t.resetTurn()
 	t.Board = [9]string{}
-	for i := range t.Board {
-		t.Board[i] = ""
-	}
-	t.CurrentTurn = 0
-	t.Winner = ""
-	t.playerSymbols = [2]string{"X", "O"}
 	t.moves = 0
-}
-
-func (t *TicTacToe) checkWinner(symbol string) bool {
-	lines := [8][3]int{
-		{0, 1, 2},
-		{3, 4, 5},
-		{6, 7, 8},
-		{0, 3, 6},
-		{1, 4, 7},
-		{2, 5, 8},
-		{0, 4, 8},
-		{2, 4, 6},
-	}
-
-	for _, line := range lines {
-		if t.Board[line[0]] == symbol && t.Board[line[1]] == symbol && t.Board[line[2]] == symbol {
-			return true
-		}
-	}
-	return false
 }

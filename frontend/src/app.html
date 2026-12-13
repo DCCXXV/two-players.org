@@ -1,17 +1,25 @@
 <!doctype html>
-<html lang="en" class="dark" data-theme="twoplayers">
+<html lang="en" class="dark" data-theme="twoplayers" data-palette="blue-red">
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/favicon.png" />
+		<meta name="theme-color" content="#161512" />
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-		<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Lora:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
-		<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,200;0,300;0,400;0,600;0,700;0,900;1,200;1,300;1,400;1,600;1,700&display=swap" rel="stylesheet">
+		<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<script>
+			try {
+				var savedTheme = localStorage.getItem('theme');
+				if (['blue-red', 'indigo-gold', 'sage-plum'].indexOf(savedTheme) !== -1) {
+					document.documentElement.setAttribute('data-palette', savedTheme);
+				}
+			} catch (e) {}
+		</script>
 		%sveltekit.head%
-		<title>two-players.org</title>
 	</head>
-	<body data-sveltekit-preload-data="hover" class=" bg-zinc-900"">
+	<body data-sveltekit-preload-data="hover" class="bg-zinc-900">
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

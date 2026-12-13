@@ -1,11 +1,13 @@
 package games
 
 import (
+	"encoding/json"
 	"testing"
 )
 
-func makeTicTacToeMovePayload(cellIndex int) any {
-	return map[string]any{"cellIndex": float64(cellIndex)}
+func makeTicTacToeMovePayload(cellIndex int) json.RawMessage {
+	payload, _ := json.Marshal(map[string]int{"cellIndex": cellIndex})
+	return payload
 }
 
 func TestTicTacToe_HandleMove_ValidMove(t *testing.T) {

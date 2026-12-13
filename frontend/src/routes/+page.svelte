@@ -1,93 +1,126 @@
 <script lang="ts">
 	import { getAllGameConfigs } from '$lib/config/games';
-	import { MoveRight } from 'lucide-svelte';
-	import { page } from '$app/stores';
+	import GameCard from '$lib/components/ui/GameCard.svelte';
+	import RoomsTable from '$lib/components/ui/RoomsTable.svelte';
+	import { openRoomCounts } from '$lib/rooms';
 
 	const games = getAllGameConfigs();
 
-	const title = 'Two Players | Online Combinatorial Games';
-	const description =
-		'Challenge your friends to classic and new combinatorial games like Tic-Tac-Toe, Domineering, and more. No registration required, just create a room and share the link!';
-	const imageUrl = `${$page.url.origin}/img/tic-tac-toe-preview.png`;
-	const url = $page.url.href;
+	function wheelScroll(node: HTMLElement) {
+		const onWheel = (event: WheelEvent) => {
+			if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+			const max = node.scrollWidth - node.clientWidth;
+			if (max <= 0) return;
+			event.preventDefault();
+			node.scrollLeft += event.deltaY;
+		};
+		node.addEventListener('wheel', onWheel, { passive: false });
+		return { destroy: () => node.removeEventListener('wheel', onWheel) };
+	}
+
+	const filters = [
+		{ id: 'all', label: 'All' },
+		{ id: 'impartial', label: 'Impartial' },
+		{ id: 'partizan', label: 'Partizan' },
+		...[...new Set(games.flatMap((g) => g.tags))].sort().map((tag) => ({ id: tag, label: tag }))
+	];
+
+	const sorts = [
+		{ id: 'open', label: 'Most open rooms' },
+		{ id: 'name', label: 'A–Z' },
+		{ id: 'newest', label: 'Newest' }
+	];
+
+	let query = $state('');
+	let filter = $state('all');
+	let sort = $state('open');
+
+	let visibleGames = $derived.by(() => {
+		const q = query.trim().toLowerCase();
+		const list = games.filter((game) => {
+			const matchesQuery = !q || game.displayName.toLowerCase().includes(q);
+			const matchesFilter = filter === 'all' || game.kind === filter || game.tags.includes(filter);
+			return matchesQuery && matchesFilter;
+		});
+		if (sort === 'name') return list.sort((a, b) => a.displayName.localeCompare(b.displayName));
+		if (sort === 'newest') return list.reverse();
+		return list.sort((a, b) => ($openRoomCounts[b.id] ?? 0) - ($openRoomCounts[a.id] ?? 0));
+	});
 </script>
 
-<svelte:head>
-	<title>{title}</title>
-	<meta name="description" content={description} />
-	<meta property="og:type" content="website" />
-	<meta property="og:url" content={url} />
-	<meta property="og:title" content={title} />
-	<meta property="og:description" content={description} />
-	<meta property="og:image" content={imageUrl} />
-	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:url" content={url} />
-	<meta name="twitter:title" content={title} />
-	<meta name="twitter:description" content={description} />
-	<meta name="twitter:image" content={imageUrl} />
-</svelte:head>
+<div class="mx-auto max-w-6xl">
+	<h1 class="app-heading mt-2 mb-6 text-2xl text-zinc-300">
+		Your place for combinatorial games online.
+	</h1>
 
-<div class="mx-auto max-w-5xl">
-	<section class="mb-8 text-center">
-		<h1 class="lora-700 mb-3 text-4xl md:text-5xl">
-			<span class="text-blue-400">two</span><span class="text-zinc-500">-</span><span
-				class="text-red-400">players</span
-			><span class="text-zinc-500">.org</span>
-		</h1>
-		<p class="mb-6 text-2xl text-zinc-400">
-			Play combinatorial games vs other players in your browser. No signup.
+	<section class="mb-10">
+		<div class="mb-3 flex items-baseline gap-2 border-b-1 border-zinc-700 pb-1">
+			<h2 class="text-xl font-semibold text-zinc-200">Games</h2>
+			<span class="text-sm text-zinc-500">{games.length}</span>
+		</div>
+
+		<div class="mb-4 flex flex-wrap items-center gap-2 md:flex-nowrap">
+			<input
+				type="search"
+				bind:value={query}
+				placeholder="Search games…"
+				class="w-full rounded-none border-1 border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm text-zinc-200 placeholder-zinc-500 focus:border-blue-400 focus:ring-0 sm:w-64 md:shrink-0"
+			/>
+			<div
+				use:wheelScroll
+				class="flex flex-wrap gap-1 md:min-w-0 md:flex-1 md:flex-nowrap md:overflow-x-auto md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden"
+			>
+				{#each filters as option (option.id)}
+					<button
+						type="button"
+						onclick={() => (filter = option.id)}
+						aria-pressed={filter === option.id}
+						class="shrink-0 cursor-pointer border-1 px-3 py-1 text-xs whitespace-nowrap capitalize transition-colors {filter ===
+						option.id
+							? 'border-blue-400 text-blue-400'
+							: 'border-zinc-700 text-zinc-300 hover:border-zinc-500'}"
+					>
+						{option.label}
+					</button>
+				{/each}
+			</div>
+			<label class="ml-auto flex shrink-0 items-center gap-2 text-xs text-zinc-400">
+				Sort
+				<select
+					bind:value={sort}
+					class="rounded-none border-1 border-zinc-700 bg-zinc-950 py-1 pr-8 pl-2 text-xs text-zinc-200 focus:border-blue-400 focus:ring-0"
+				>
+					{#each sorts as option (option.id)}
+						<option value={option.id}>{option.label}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
+
+		{#if visibleGames.length > 0}
+			<div
+				class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+			>
+				{#each visibleGames as game (game.id)}
+					<GameCard {game} openRooms={$openRoomCounts[game.id] ?? 0} />
+				{/each}
+			</div>
+		{:else}
+			<div class="border-b-1 border-zinc-700 bg-zinc-800 p-8 text-center text-zinc-400">
+				No games match your search.
+			</div>
+		{/if}
+
+		<p class="mt-4 text-sm text-zinc-500">
+			Missing a game? Request it on
+			<a
+				href="https://discord.gg/8s9NneBy"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="text-blue-400 hover:underline">Discord</a
+			>.
 		</p>
 	</section>
 
-	<section class="mb-8">
-		<div class="mb-3 flex items-baseline justify-between border-b-1 border-zinc-700 pb-1">
-			<h2 class="text-xl font-semibold text-zinc-200">Games</h2>
-			<a href="/play" class="inline-flex items-center gap-1 text-sm text-blue-400 hover:underline"
-				>View all <MoveRight size={14} /></a
-			>
-		</div>
-		<div class="grid gap-3 sm:grid-cols-3">
-			{#each games.slice(0, 3) as game (game.id)}
-				<a
-					href="/play/{game.path}"
-					class="rounded-0 group block border-b-1 border-zinc-700 bg-zinc-800 p-3 transition-all hover:border-blue-400"
-				>
-					<h3 class="mb-2 text-lg font-semibold text-zinc-200 group-hover:text-blue-400">
-						{game.displayName}
-					</h3>
-					{#if game.gameplayGif}
-						<div class="overflow-hidden border-1 border-zinc-700">
-							<img src={game.gameplayGif} alt="{game.displayName} gameplay" class="h-auto w-full" />
-						</div>
-					{/if}
-					<div class="flex justify-end">
-						<button
-							class="mt-3 border-r-2 border-b-2 border-blue-800 bg-blue-400 px-6 py-1 font-bold text-zinc-950 hover:cursor-pointer"
-							>Play!</button
-						>
-					</div>
-				</a>
-			{/each}
-		</div>
-	</section>
-
-	<section class="mb-8">
-		<div class="mb-3 border-b-1 border-zinc-700 pb-1">
-			<h2 class="text-xl font-semibold text-zinc-200">About</h2>
-		</div>
-		<div class="border-b-1 border-zinc-700 bg-zinc-800 p-4">
-			<p class="mb-2 text-zinc-400">
-				Free, open-source platform for playing combinatorial games online. Real-time multiplayer, no
-				downloads or accounts.
-			</p>
-			<a
-				href="https://github.com/DCCXXV/two-players.org"
-				target="_blank"
-				rel="noopener noreferrer"
-				class="inline-flex items-center gap-1 text-blue-400 hover:underline"
-			>
-				Open source on GitHub <MoveRight size={14} />
-			</a>
-		</div>
-	</section>
+	<RoomsTable id="rooms" />
 </div>

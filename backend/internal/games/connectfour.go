@@ -1,25 +1,28 @@
 package games
 
 import (
-	"fmt"
-)
-
-const (
-	connectFourRows = 6
-	connectFourCols = 7
+	"encoding/json"
+	"errors"
 )
 
 func init() {
 	RegisterGame("connect-four", NewConnectFour)
 }
 
+const (
+	connectFourRows = 6
+	connectFourCols = 7
+)
+
+var connectFourSymbols = [2]string{"R", "B"}
+
+var connectFourDirections = [4][2]int{{0, 1}, {1, 0}, {1, 1}, {1, -1}}
+
 type ConnectFour struct {
-	Board         [connectFourRows][connectFourCols]string `json:"board"`
-	CurrentTurn   int                                      `json:"currentTurn"`
-	Winner        string                                   `json:"winner"`
-	WinningCells  [][2]int                                 `json:"winningCells"`
-	playerSymbols [2]string
-	moves         int
+	Turn
+	Board        [connectFourRows][connectFourCols]string `json:"board"`
+	WinningCells [][2]int                                 `json:"winningCells"`
+	moves        int
 }
 
 func NewConnectFour() (Game, error) {
@@ -28,52 +31,44 @@ func NewConnectFour() (Game, error) {
 	return c, nil
 }
 
-func (c *ConnectFour) HandleMove(playerIndex int, move any) error {
-	if c.IsGameOver() {
-		return fmt.Errorf("game is already over")
+func (c *ConnectFour) HandleMove(playerIndex int, raw json.RawMessage) error {
+	if err := c.check(playerIndex); err != nil {
+		return err
+	}
+	move, err := decodeMove[struct {
+		Column *int `json:"column"`
+	}](raw)
+	if err != nil {
+		return err
+	}
+	col, err := required(move.Column, "column")
+	if err != nil {
+		return err
+	}
+	if !inRange(col, connectFourCols) {
+		return ErrOutOfBounds
 	}
 
-	if playerIndex != c.CurrentTurn {
-		return fmt.Errorf("it's not your turn")
-	}
-
-	moveData, ok := move.(map[string]any)
-	if !ok {
-		return fmt.Errorf("invalid move format")
-	}
-
-	colFloat, ok := moveData["column"].(float64)
-	if !ok {
-		return fmt.Errorf("column must be a number")
-	}
-	col := int(colFloat)
-
-	if col < 0 || col >= connectFourCols {
-		return fmt.Errorf("column out of bounds")
-	}
-
-	row := c.getLowestEmptyRow(col)
+	row := c.lowestEmptyRow(col)
 	if row == -1 {
-		return fmt.Errorf("column is full")
+		return errors.New("column is full")
 	}
 
-	symbol := c.playerSymbols[playerIndex]
+	symbol := connectFourSymbols[playerIndex]
 	c.Board[row][col] = symbol
 	c.moves++
 
-	if winningCells := c.checkWinner(row, col, symbol); winningCells != nil {
+	if cells := c.winningLine(row, col, symbol); cells != nil {
 		c.Winner = symbol
-		c.WinningCells = winningCells
+		c.WinningCells = cells
 	} else if c.moves == connectFourRows*connectFourCols {
-		c.Winner = "draw"
+		c.Winner = Draw
 	}
-
-	c.CurrentTurn = (c.CurrentTurn + 1) % 2
-
+	c.pass()
 	return nil
 }
 
-func (c *ConnectFour) getLowestEmptyRow(col int) int {
+func (c *ConnectFour) lowestEmptyRow(col int) int {
 	for row := connectFourRows - 1; row >= 0; row-- {
 		if c.Board[row][col] == "" {
 			return row
@@ -82,16 +77,16 @@ func (c *ConnectFour) getLowestEmptyRow(col int) int {
 	return -1
 }
 
-func (c *ConnectFour) checkWinner(row, col int, symbol string) [][2]int {
-	directions := [][2]int{
-		{0, 1},
-		{1, 0},
-		{1, 1},
-		{1, -1},
-	}
-
-	for _, dir := range directions {
-		cells := c.countInDirection(row, col, dir[0], dir[1], symbol)
+func (c *ConnectFour) winningLine(row, col int, symbol string) [][2]int {
+	for _, dir := range connectFourDirections {
+		cells := [][2]int{{row, col}}
+		for _, sign := range [2]int{1, -1} {
+			r, co := row+dir[0]*sign, col+dir[1]*sign
+			for inRange(r, connectFourRows) && inRange(co, connectFourCols) && c.Board[r][co] == symbol {
+				cells = append(cells, [2]int{r, co})
+				r, co = r+dir[0]*sign, co+dir[1]*sign
+			}
+		}
 		if len(cells) >= 4 {
 			return cells
 		}
@@ -99,51 +94,13 @@ func (c *ConnectFour) checkWinner(row, col int, symbol string) [][2]int {
 	return nil
 }
 
-func (c *ConnectFour) countInDirection(row, col, dRow, dCol int, symbol string) [][2]int {
-	cells := [][2]int{{row, col}}
-
-	for i := 1; i < 4; i++ {
-		r, co := row+dRow*i, col+dCol*i
-		if r < 0 || r >= connectFourRows || co < 0 || co >= connectFourCols {
-			break
-		}
-		if c.Board[r][co] != symbol {
-			break
-		}
-		cells = append(cells, [2]int{r, co})
-	}
-
-	for i := 1; i < 4; i++ {
-		r, co := row-dRow*i, col-dCol*i
-		if r < 0 || r >= connectFourRows || co < 0 || co >= connectFourCols {
-			break
-		}
-		if c.Board[r][co] != symbol {
-			break
-		}
-		cells = append(cells, [2]int{r, co})
-	}
-
-	return cells
-}
-
 func (c *ConnectFour) GetGameState() any {
 	return c
 }
 
-func (c *ConnectFour) IsGameOver() bool {
-	return c.Winner != ""
-}
-
-func (c *ConnectFour) GetWinner() string {
-	return c.Winner
-}
-
 func (c *ConnectFour) Reset() {
+	c.resetTurn()
 	c.Board = [connectFourRows][connectFourCols]string{}
-	c.CurrentTurn = 0
-	c.Winner = ""
 	c.WinningCells = nil
-	c.playerSymbols = [2]string{"R", "B"}
 	c.moves = 0
 }

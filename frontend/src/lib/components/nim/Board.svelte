@@ -70,7 +70,7 @@
 		</div>
 
 		<button
-			class="cursor-pointer rounded-none border-b-2 border-blue-900 bg-blue-400 px-12 py-4 text-xl font-bold text-zinc-950 transition-all hover:bg-blue-500 disabled:border-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-900 disabled:text-zinc-400"
+			class="cursor-pointer rounded-none bg-blue-400 px-12 py-4 text-xl font-bold text-zinc-950 transition-all hover:bg-blue-500 disabled:border-zinc-700 disabled:cursor-not-allowed disabled:bg-zinc-900 disabled:text-zinc-400"
 			disabled={disabled || selectedCount === 0}
 			onclick={handleTakeSticks}
 		>

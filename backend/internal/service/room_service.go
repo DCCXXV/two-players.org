@@ -86,7 +86,7 @@ func (s *roomService) ListPublicRooms(ctx context.Context) ([]db.Room, error) {
 
 func (s *roomService) ListPublicRoomsWithPlayers(ctx context.Context, gameType string, limit, offset int32) ([]db.ListPublicRoomsWithPlayersRow, error) {
 	return s.queries.ListPublicRoomsWithPlayers(ctx, db.ListPublicRoomsWithPlayersParams{
-		GameType: gameType,
+		GameType: pgtype.Text{String: gameType, Valid: gameType != ""},
 		Limit:    limit,
 		Offset:   offset,
 	})

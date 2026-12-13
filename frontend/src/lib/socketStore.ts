@@ -1,13 +1,8 @@
+import type { BaseState } from '$lib/games/types';
 import { writable, type Writable } from 'svelte/store';
 
-export interface TicTacToeGameState {
-	board: ('' | 'X' | 'O')[];
-	winner: string;
-	currentTurn: number;
-}
-
 export interface GameState {
-	game: TicTacToeGameState;
+	game: BaseState & Record<string, unknown>;
 	players: string[];
 	playerCount: number;
 	maxPlayers: number;
@@ -193,15 +188,7 @@ export function connectWebSocket(): void {
 
 				case 'error':
 					console.log('Error received:', message.payload);
-					if (message.payload.message === 'You are already in another room.') {
-						const currentGame = gameState.subscribe((value) => value)();
-						if (currentGame && !currentGame.game?.winner) {
-							alert('You are already in an active game. Please finish or leave that game first.');
-							window.history.back();
-						}
-					} else {
-						errorMessage.set(message.payload.message);
-					}
+					errorMessage.set(message.payload.message);
 					break;
 
 				case 'chat_message':

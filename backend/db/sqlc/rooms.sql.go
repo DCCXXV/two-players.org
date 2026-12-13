@@ -130,15 +130,16 @@ SELECT
 FROM rooms r
 LEFT JOIN players p1 ON p1.room_id = r.id AND p1.player_order = 0
 LEFT JOIN players p2 ON p2.room_id = r.id AND p2.player_order = 1
-WHERE r.is_private = FALSE AND r.game_type = $1
+WHERE r.is_private = FALSE
+  AND ($1::text IS NULL OR r.game_type = $1)
 ORDER BY r.created_at ASC
-LIMIT $2 OFFSET $3
+LIMIT $3 OFFSET $2
 `
 
 type ListPublicRoomsWithPlayersParams struct {
-	GameType string `json:"game_type"`
-	Limit    int32  `json:"limit"`
-	Offset   int32  `json:"offset"`
+	GameType pgtype.Text `json:"game_type"`
+	Offset   int32       `json:"offset"`
+	Limit    int32       `json:"limit"`
 }
 
 type ListPublicRoomsWithPlayersRow struct {
@@ -152,7 +153,7 @@ type ListPublicRoomsWithPlayersRow struct {
 }
 
 func (q *Queries) ListPublicRoomsWithPlayers(ctx context.Context, arg ListPublicRoomsWithPlayersParams) ([]ListPublicRoomsWithPlayersRow, error) {
-	rows, err := q.db.Query(ctx, listPublicRoomsWithPlayers, arg.GameType, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, listPublicRoomsWithPlayers, arg.GameType, arg.Offset, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

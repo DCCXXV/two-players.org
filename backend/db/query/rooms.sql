@@ -41,6 +41,7 @@ SELECT
 FROM rooms r
 LEFT JOIN players p1 ON p1.room_id = r.id AND p1.player_order = 0
 LEFT JOIN players p2 ON p2.room_id = r.id AND p2.player_order = 1
-WHERE r.is_private = FALSE AND r.game_type = $1
+WHERE r.is_private = FALSE
+  AND (sqlc.narg('game_type')::text IS NULL OR r.game_type = sqlc.narg('game_type'))
 ORDER BY r.created_at ASC
-LIMIT $2 OFFSET $3;
+LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
