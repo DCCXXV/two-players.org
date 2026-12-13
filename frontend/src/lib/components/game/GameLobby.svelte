@@ -4,6 +4,7 @@
 	import CreateRoomForm from '$lib/components/forms/CreateRoomForm.svelte';
 	import RoomsTable from '$lib/components/ui/RoomsTable.svelte';
 	import GameInfo from '$lib/components/game/GameInfo.svelte';
+	import GameGuide from '$lib/components/game/GameGuide.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SoloGame from '$lib/components/game/SoloGame.svelte';
 	import { getGameModule } from '$lib/games';
@@ -111,6 +112,8 @@
 				<RoomsTable gameId={gameConfig.id} emptyText="No open rooms for this game. Create one!" />
 			</div>
 		{/if}
+
+		<GameGuide {gameConfig} />
 	</div>
 
 	<aside

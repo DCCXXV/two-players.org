@@ -122,7 +122,7 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 		modes: ['online', 'solo'],
 		path: 'connect-four',
 		description:
-			'Drop colored pieces into a 7x6 grid. Be the first to connect four of your discs in a row: horizontally, vertically, or diagonally!',
+			'Drop colored pieces into a 7x6 grid. Be the first to connect four of your discs in a row, horizontally, vertically or diagonally!',
 		rules: [
 			'Drop a piece into any column that is not full',
 			'Pieces fall to the lowest available position',
@@ -144,12 +144,12 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 		modes: ['online', 'solo'],
 		path: 'hex',
 		description:
-			'Connect your two sides of the rhombus with an unbroken chain of stones. Someone always wins: the board can never fill up without a connection.',
+			'Connect your two sides of the rhombus with an unbroken chain of stones. Someone always wins, because the board can never fill up without a connection.',
 		rules: [
 			'Circle connects the solid edges, top to bottom',
 			'Star connects the dotted edges, left to right',
 			'Place one stone per turn on any empty hexagon',
-			'Swap rule: on the second move, Star may take over the first stone instead of playing'
+			'Swap rule. On the second move, Star may take over the first stone instead of playing'
 		],
 		sounds: {
 			move1: '/sounds/move1.wav',
@@ -188,7 +188,7 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 		modes: ['online', 'solo'],
 		path: 'cram',
 		description:
-			'Domineering without sides: both players place dominoes either way. Whoever places the last domino wins.',
+			'Domineering without sides, where both players place dominoes either way. Whoever places the last domino wins.',
 		rules: [
 			'Place a domino on two empty adjacent squares',
 			'Either player may place horizontally or vertically',
@@ -232,7 +232,7 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 		modes: ['online', 'solo'],
 		path: 'col',
 		description:
-			'A map-colouring game: claim points of a grid, but never next to one of your own. The last player able to move wins.',
+			'A map colouring game where you claim points of a grid, but never next to one of your own. The last player able to move wins.',
 		rules: [
 			'Claim any empty point on your turn',
 			'You cannot claim a point joined by a line to one of your own',
@@ -257,7 +257,7 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'The board starts full of stones. Every move clobbers an enemy stone by stepping onto it. Whoever makes the last capture wins.',
 		rules: [
 			'Move one of your stones onto an orthogonally adjacent enemy stone',
-			'The enemy stone is removed; every move is a capture',
+			'The enemy stone is removed, so every move is a capture',
 			'Stones never move onto empty squares',
 			'If you cannot capture on your turn, you lose'
 		],

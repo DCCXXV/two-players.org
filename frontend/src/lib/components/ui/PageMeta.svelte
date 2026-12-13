@@ -2,6 +2,9 @@
 	import { OG_HEIGHT, OG_WIDTH, SITE_NAME, type Meta } from '$lib/meta';
 
 	let { meta }: { meta: Meta } = $props();
+
+	const serialize = (entry: Record<string, unknown>) =>
+		JSON.stringify(entry).replace(/</g, '\\u003c').replace(/&/g, '\\u0026');
 </script>
 
 <svelte:head>
@@ -27,4 +30,7 @@
 	<meta name="twitter:description" content={meta.description} />
 	<meta name="twitter:image" content={meta.image} />
 	<meta name="twitter:image:alt" content={meta.imageAlt} />
+	{#each meta.jsonLd ?? [] as entry, index (index)}
+		<svelte:element this={'script'} type="application/ld+json">{serialize(entry)}</svelte:element>
+	{/each}
 </svelte:head>

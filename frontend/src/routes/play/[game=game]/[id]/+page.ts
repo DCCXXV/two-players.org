@@ -32,7 +32,8 @@ export const load: PageLoad = async ({ params, fetch, url }) => {
 			meta: gameMeta(url, gameConfig, {
 				title: `Join "${room.name}" | ${gameConfig.displayName} on two-players.org`,
 				description: `You're invited to a game of ${gameConfig.displayName}. ${gameConfig.description}`,
-				noindex: true
+				noindex: true,
+				jsonLd: []
 			})
 		};
 	} catch (e) {
@@ -40,7 +41,7 @@ export const load: PageLoad = async ({ params, fetch, url }) => {
 			gameId: gameConfig.id,
 			room: null,
 			error: e instanceof Error ? e.message : 'An unknown error occurred',
-			meta: gameMeta(url, gameConfig, { noindex: true })
+			meta: gameMeta(url, gameConfig, { noindex: true, jsonLd: [] })
 		};
 	}
 };
