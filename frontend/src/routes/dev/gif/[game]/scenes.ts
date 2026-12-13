@@ -16,6 +16,7 @@ export interface MoveScene {
 	width: number;
 	seed?: number;
 	moves: SceneMove[];
+	auto?: number;
 	moveMs?: number;
 	still?: number;
 }
@@ -394,6 +395,56 @@ export const SCENES: Record<string, () => Scene | MoveScene> = {
 			]
 		].map(([from, to]) => ({ from, to })),
 		moveMs: 700
+	}),
+	gomoku: () => ({
+		width: 600,
+		moves: [
+			[7, 7],
+			[8, 9],
+			[7, 6],
+			[6, 6],
+			[7, 5],
+			[7, 8],
+			[8, 6],
+			[7, 4],
+			[9, 5],
+			[6, 8],
+			[9, 6],
+			[10, 6],
+			[9, 7],
+			[9, 8],
+			[9, 4],
+			[9, 3],
+			[8, 5],
+			[10, 5],
+			[6, 7],
+			[5, 8],
+			[10, 3]
+		].map(([row, col]) => ({ row, col })),
+		moveMs: 450
+	}),
+	'nine-mens-morris': () => ({ width: 520, seed: 3, moves: [], auto: 26, moveMs: 450 }),
+	oware: () => ({ width: 680, seed: 5, moves: [], auto: 18, moveMs: 650 }),
+	konane: () => ({ width: 520, seed: 11, moves: [], auto: 40, moveMs: 650 }),
+	'toads-and-frogs': () => ({ width: 720, seed: 2, moves: [], auto: 60, moveMs: 450 }),
+	chomp: () => ({
+		width: 520,
+		moves: [
+			[2, 4],
+			[0, 5],
+			[3, 1],
+			[1, 3],
+			[4, 0],
+			[0, 3],
+			[2, 1],
+			[1, 2],
+			[0, 2],
+			[1, 1],
+			[0, 1],
+			[1, 0]
+		].map(([row, col]) => ({ row, col })),
+		moveMs: 800,
+		still: 6
 	}),
 	hackenbush: () => ({
 		width: 640,

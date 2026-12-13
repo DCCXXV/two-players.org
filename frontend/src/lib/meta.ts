@@ -3,8 +3,7 @@ import { GAME_GUIDES } from '$lib/config/guides';
 
 export const SITE_NAME = 'two-players.org';
 export const THEME_COLOR = '#161512';
-export const OG_WIDTH = 1200;
-export const OG_HEIGHT = 630;
+export { OG_HEIGHT, OG_WIDTH } from '$lib/og';
 
 export interface Meta {
 	title: string;

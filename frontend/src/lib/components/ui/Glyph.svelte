@@ -13,6 +13,7 @@
 		ghost = false,
 		outline = null,
 		gap = 0,
+		outlineWidth = 0.035,
 		class: className = ''
 	}: {
 		shape: GlyphShape;
@@ -22,6 +23,7 @@
 		ghost?: boolean;
 		outline?: 'solid' | 'dashed' | null;
 		gap?: number;
+		outlineWidth?: number;
 		class?: string;
 	} = $props();
 
@@ -59,7 +61,7 @@
 		return path + 'Z';
 	});
 
-	let stroke = $derived(outline ? 0.035 : r * 0.14);
+	let stroke = $derived(outline ? outlineWidth : r * 0.14);
 	let hollow = $derived(ghost || outline !== null);
 	let dashed = $derived(ghost || outline === 'dashed');
 </script>

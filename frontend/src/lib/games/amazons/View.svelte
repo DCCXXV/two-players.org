@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MoveHint from '../MoveHint.svelte';
 	import type { ViewProps } from '../types';
 	import Board from './Board.svelte';
 	import {
@@ -76,14 +77,16 @@
 	onSquare={interactive ? onSquare : undefined}
 />
 
-{#if interactive}
-	<p class="mt-2 text-center text-sm text-zinc-500">
-		{#if to}
-			Now shoot an arrow. Click the amazon again to take the move back.
-		{:else if from}
-			Choose where the amazon goes.
-		{:else}
-			Pick one of your amazons.
+{#if side !== null}
+	<MoveHint>
+		{#if interactive}
+			{#if to}
+				Now shoot an arrow. Click the amazon again to take the move back.
+			{:else if from}
+				Choose where the amazon goes.
+			{:else}
+				Pick one of your amazons.
+			{/if}
 		{/if}
-	</p>
+	</MoveHint>
 {/if}

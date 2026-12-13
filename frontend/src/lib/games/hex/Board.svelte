@@ -128,17 +128,19 @@
 					onmouseleave={() => (hovered = null)}
 				/>
 				{#if side !== null}
-					{#if onPath.has(r * N + c)}
-						<circle
-							cx={x}
-							cy={y}
-							r="0.78"
-							fill="none"
-							stroke-width="0.07"
-							class="stroke-zinc-200"
-						/>
-					{/if}
 					<g class="pointer-events-none">
+						{#if onPath.has(r * N + c)}
+							<Glyph
+								shape={SIDE_SHAPES[side]}
+								{x}
+								{y}
+								r={shapeRadius(side, 0.5)}
+								gap={0.13}
+								outlineWidth={0.06}
+								outline="solid"
+								class="text-zinc-200"
+							/>
+						{/if}
 						<Glyph
 							shape={SIDE_SHAPES[side]}
 							{x}

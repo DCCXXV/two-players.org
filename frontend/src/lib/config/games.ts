@@ -288,6 +288,144 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			move2: '/sounds/move2.wav',
 			gameOver: '/sounds/gameOver.wav'
 		}
+	},
+	gomoku: {
+		id: 'gomoku',
+		displayName: 'Gomoku',
+		kind: 'partizan',
+		tags: ['placement'],
+		boardSize: '15×15',
+		modes: ['online', 'solo'],
+		path: 'gomoku',
+		description:
+			'Take turns placing stones on the intersections of a big grid. The first player to line up five in a row wins.',
+		rules: [
+			'Place one stone on any empty intersection',
+			'Five or more in a row wins, across, down or diagonally',
+			'Stones never move and are never captured',
+			'If the board fills up with no line of five, the game is a draw'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	'nine-mens-morris': {
+		id: 'nine-mens-morris',
+		displayName: 'Nine Men’s Morris',
+		kind: 'partizan',
+		tags: ['placement', 'movement', 'capture'],
+		boardSize: '24 points',
+		modes: ['online', 'solo'],
+		path: 'nine-mens-morris',
+		description:
+			'Place your nine pieces, then slide them along the lines. Three in a row makes a mill and lets you take an enemy piece.',
+		rules: [
+			'First take turns placing your nine pieces on empty points',
+			'Then move a piece along a line to a neighbouring empty point',
+			'Three of your pieces in a line form a mill, and you remove one enemy piece',
+			'Pieces in a mill are safe unless every enemy piece is in a mill',
+			'With only three pieces left you may fly to any empty point',
+			'You lose with fewer than three pieces or no legal move'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	oware: {
+		id: 'oware',
+		displayName: 'Oware',
+		kind: 'partizan',
+		tags: ['sowing', 'scoring'],
+		boardSize: '2×6 pits',
+		modes: ['online', 'solo'],
+		path: 'oware',
+		description:
+			'The classic mancala game. Sow seeds around the board and capture pits of two or three. Collect more than half of the 48 seeds to win.',
+		rules: [
+			'Pick one of your pits and sow its seeds one by one counterclockwise',
+			'A pit with 12 or more seeds skips the pit it came from',
+			'If your last seed makes 2 or 3 in an enemy pit, you capture it and any 2s and 3s right before it',
+			'A capture that would take every enemy seed captures nothing',
+			'If your opponent has no seeds, you must give them some',
+			'The first to collect more than 24 seeds wins'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	konane: {
+		id: 'konane',
+		displayName: 'Konane',
+		kind: 'partizan',
+		tags: ['capture', 'movement'],
+		boardSize: '6×6',
+		modes: ['online', 'solo'],
+		path: 'konane',
+		description:
+			'Hawaiian checkers. Jump over enemy stones to capture them, and keep jumping in a straight line if you can. The last player able to jump wins.',
+		rules: [
+			'Player 1 opens by removing a stone from the centre or a corner',
+			'Player 2 then removes a stone next to the empty square',
+			'Capture by jumping over an enemy stone into an empty square',
+			'You may keep jumping in the same direction, never turning',
+			'If you cannot jump on your turn, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	'toads-and-frogs': {
+		id: 'toads-and-frogs',
+		displayName: 'Toads and Frogs',
+		kind: 'partizan',
+		tags: ['movement'],
+		boardSize: '1×14',
+		modes: ['online', 'solo'],
+		path: 'toads-and-frogs',
+		description:
+			'Toads hop right, frogs hop left, all on one narrow strip. Slide forward or jump a single enemy. Whoever runs out of moves first loses.',
+		rules: [
+			'Player 1 moves toads to the right, Player 2 moves frogs to the left',
+			'Slide one square forward into an empty square',
+			'Or jump over one enemy piece into the empty square behind it',
+			'Pieces never move backwards and nothing is captured',
+			'If you cannot move on your turn, you lose'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	chomp: {
+		id: 'chomp',
+		displayName: 'Chomp',
+		kind: 'impartial',
+		tags: ['taking'],
+		boardSize: '5×7',
+		modes: ['online', 'solo'],
+		path: 'chomp',
+		description:
+			'A chocolate bar with one poisoned square. Each bite takes a square and everything below and to the right. Whoever is left with the poison loses.',
+		rules: [
+			'Pick any remaining square except the poisoned one',
+			'That square and every square below and to the right of it are eaten',
+			'Both players can bite anywhere on the same bar',
+			'Leave your opponent with only the poisoned square to win'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
 	}
 };
 

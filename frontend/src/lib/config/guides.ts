@@ -172,5 +172,94 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
 			'An edge of yours on top of an opponent’s edge is worth only half a move to you, so take moves that cost you nothing first.',
 			'To value a single stalk, count plus 1 for each of your edges and minus 1 for each of theirs up to the first change of colour. From there on, each edge counts half as much as the one below it.'
 		]
+	},
+	gomoku: {
+		metaDescription:
+			'Play Gomoku online 1v1 on a 15×15 board. Place stones and be the first to get five in a row. Free and with no account needed, just share the link.',
+		about: [
+			'Gomoku comes from Japan, where its name means five in a row. Players take turns placing stones on the intersections of a grid, traditionally a Go board, and the first to line up five stones across, down or diagonally wins.',
+			'The rules take seconds to learn, but the game rewards careful reading of threats. In 1993 Victor Allis proved that the first player can always force a win on a 15×15 board, which is why tournament variants such as Renju add restrictions for the first player.'
+		],
+		strategy: [
+			'An open four, four stones in a row with both ends empty, cannot be stopped. Never let your opponent build one.',
+			'An open three must be answered right away, or it turns into an open four on the next move.',
+			'Look for double threats. A move that makes a four and an open three at the same time usually wins.',
+			'Stay near the centre and near your own stones. Moves far from the action rarely matter.',
+			'When defending, block on the side that also builds a line of your own.'
+		]
+	},
+	'nine-mens-morris': {
+		metaDescription:
+			'Play Nine Men’s Morris online 1v1. Place your nine pieces, form mills and capture enemy pieces. Free and with no account needed, just share the link.',
+		about: [
+			'Nine Men’s Morris is one of the oldest board games still played today. Boards have been found carved into Roman buildings and medieval churches, and Shakespeare mentions the game in A Midsummer Night’s Dream.',
+			'Each player has nine pieces. The game starts with both players placing them on the 24 points of the board, then continues with pieces sliding along the lines. Three pieces in a line form a mill and capture an enemy piece. In 1993 Ralph Gasser showed that perfect play from both sides leads to a draw.'
+		],
+		strategy: [
+			'Do not rush to make mills while placing. Mobility and good points matter more early on.',
+			'The middle points of the middle square connect to four neighbours, while corners connect to only two. Points with more neighbours are stronger.',
+			'Try to set up a running mill, a piece that can move back and forth between two mills and capture on every move.',
+			'Block your opponent’s pieces in. A player with no legal move loses, even with plenty of pieces left.',
+			'When you drop to three pieces you can fly anywhere, which makes you dangerous but very fragile.'
+		]
+	},
+	oware: {
+		metaDescription:
+			'Play Oware online 1v1, the classic mancala game. Sow seeds, capture pits of two or three and collect 25 seeds to win. Free and with no account needed.',
+		about: [
+			'Oware is the best known game of the mancala family and comes from the Akan people of Ghana. The board has two rows of six pits with four seeds in each, and players take turns sowing seeds from one of their pits around the board.',
+			'When the last seed lands in an enemy pit and makes it two or three, those seeds are captured. These are the Abapa rules used in most tournaments. In 2002 John Romein and Henri Bal solved the game by computer and found that perfect play ends in a draw.'
+		],
+		strategy: [
+			'Count before you sow. The last seed lands as many pits ahead as there are seeds in the pit you pick.',
+			'Avoid leaving enemy reachable pits of yours with one or two seeds, since a single extra seed turns them into a capture for your opponent.',
+			'Building one large pit of 12 or more seeds lets you go all the way around the board and capture several pits at once.',
+			'Keep some seeds on your side late in the game so you are never forced into a bad move.',
+			'Starving your opponent can work, but remember you must feed them if they run out.'
+		]
+	},
+	konane: {
+		metaDescription:
+			'Play Konane online 1v1, the traditional Hawaiian jumping game. Capture by jumping enemy stones and be the last player able to move. Free and with no account needed.',
+		about: [
+			'Konane is a traditional Hawaiian game, sometimes called Hawaiian checkers. It was played on boards of many sizes with black lava and white coral stones, starting from a full checkerboard pattern.',
+			'After each player removes one stone to open the board, every move is a jump over an enemy stone, and you can chain jumps in a straight line. There is no scoring, the last player able to move wins. If you like Konane, try Clobber, another game where every move is a capture.'
+		],
+		strategy: [
+			'Count moves, not stones. What matters is who runs out of jumps first.',
+			'A jump that leaves your opponent no reply nearby is often worth more than a long chain of captures.',
+			'Stones on the edge of the board can only be jumped along the edge, so they are harder to attack.',
+			'Late in the game the board splits into separate areas. Work out who has more moves in each area and play where it changes the balance.',
+			'Avoid opening lines that give your opponent a double jump.'
+		]
+	},
+	'toads-and-frogs': {
+		metaDescription:
+			'Play Toads and Frogs online 1v1. Toads hop right, frogs hop left, and the player who runs out of moves loses. Free and with no account needed.',
+		about: [
+			'Toads and Frogs was introduced in Winning Ways for your Mathematical Plays by Elwyn Berlekamp, John Conway and Richard Guy, the book that founded combinatorial game theory. It is played on a single strip of squares with toads on the left and frogs on the right.',
+			'Toads only move right and frogs only move left. A piece slides into the empty square ahead of it or jumps over one enemy piece. Nothing is ever captured, so the game is a pure race of tempo where every spare move counts.'
+		],
+		strategy: [
+			'The game is a race. Count how many moves each side has left before committing.',
+			'A toad and a frog facing each other with no gap block each other until someone can jump.',
+			'Jumps move a piece two squares at once, which uses up space you may need later. Sometimes sliding is better.',
+			'Keep pieces that still have room to move behind them in reserve as spare moves for the endgame.',
+			'Try to leave your opponent positions where their only moves help you.'
+		]
+	},
+	chomp: {
+		metaDescription:
+			'Play Chomp online 1v1. Bite squares off a chocolate bar and leave your opponent with the poisoned piece. Free and with no account needed.',
+		about: [
+			'Chomp was described by David Gale in 1974, and an equivalent game with divisors was studied earlier by Frederik Schuh. The board is a chocolate bar whose top left square is poisoned. Each bite removes a square together with every square below and to the right of it.',
+			'A famous strategy stealing argument shows that the first player can always win on any rectangle bigger than a single square. The proof says nothing about which move wins, so on most boards nobody knows the winning strategy by heart.'
+		],
+		strategy: [
+			'When only the top row and the left column are left, make them the same length. From then on copy your opponent and you win.',
+			'When only two rows are left, leave the top row exactly one square longer than the row below.',
+			'On a square bar the first player wins by taking the square diagonally next to the poison and then mirroring.',
+			'Big bites early are risky. Small bites keep your options open and leave your opponent more ways to go wrong.'
+		]
 	}
 };

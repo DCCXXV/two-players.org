@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { GAME_CONFIGS } from '../src/lib/config/games.ts';
-import { OG_HEIGHT, OG_WIDTH } from '../src/lib/meta.ts';
+import { OG_HEIGHT, OG_WIDTH } from '../src/lib/og.ts';
 
 const PORT = 5198;
 const BASE = `http://localhost:${PORT}`;

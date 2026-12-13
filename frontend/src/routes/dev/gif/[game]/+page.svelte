@@ -9,6 +9,7 @@
 	import { getGameModule } from '$lib/games';
 	import type { BaseState } from '$lib/games/types';
 	import { seeded } from '$lib/games/hackenbush/picture';
+	import { autoMove } from './auto';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -18,23 +19,29 @@
 
 	type State = BaseState & Record<string, unknown>;
 
-	function playScene(moves: SceneMove[], moveMs = 600, seed?: number): Frame[] {
+	function playScene(moves: SceneMove[], moveMs = 600, seed?: number, auto = 0): Frame[] {
 		if (!module?.rules) throw new Error(`No rules for ${data.game}`);
-		let state: State = module.rules.initial(seed === undefined ? undefined : seeded(seed));
+		const random = seeded(seed ?? 1);
+		let state: State = module.rules.initial(seed === undefined ? undefined : random);
 		const frames: Frame[] = [{ props: { state }, holdMs: 800 }];
-		moves.forEach((step, i) => {
+		const steps: SceneMove[] = [
+			...moves,
+			...Array.from({ length: auto }, () => (s: State) => autoMove(data.game, s, random))
+		];
+		for (const [i, step] of steps.entries()) {
+			if (state.winner !== '') break;
 			const move = typeof step === 'function' ? step(state) : step;
 			const next = module.rules!.play(state, state.currentTurn === 1 ? 1 : 0, move);
 			if (!next) throw new Error(`${data.game}: illegal move ${i} ${JSON.stringify(move)}`);
 			state = next;
 			frames.push({ props: { state }, holdMs: moveMs });
-		});
+		}
 		frames[frames.length - 1].holdMs = 2500;
 		return frames;
 	}
 
 	const frames: Frame[] =
-		'moves' in scene ? playScene(scene.moves, scene.moveMs, scene.seed) : scene.frames;
+		'moves' in scene ? playScene(scene.moves, scene.moveMs, scene.seed, scene.auto) : scene.frames;
 	let index = $state(0);
 	let target: HTMLDivElement;
 

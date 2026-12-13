@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Glyph from '$lib/components/ui/Glyph.svelte';
+
 	let {
 		value,
 		ghost = false,
@@ -9,8 +11,8 @@
 		winning?: boolean;
 	} = $props();
 
-	const STAR =
-		'50,11 60.3,38.8 89.9,40 66.6,58.4 74.7,87 50,70.5 25.3,87 33.4,58.4 10.1,40 39.7,38.8';
+	let shape = $derived(value === 'R' ? ('circle' as const) : ('star' as const));
+	let r = $derived(value === 'R' ? 34 : 39);
 </script>
 
 <svg
@@ -19,28 +21,16 @@
 	aria-hidden="true"
 >
 	{#if winning}
-		<circle cx="50" cy="50" r="47" fill="none" class="stroke-zinc-200" stroke-width="3" />
-	{/if}
-	{#if value === 'R'}
-		<circle
-			cx="50"
-			cy="50"
-			r="34"
-			fill={ghost ? 'none' : 'currentColor'}
-			stroke={ghost ? 'currentColor' : 'none'}
-			stroke-width="4"
-			stroke-dasharray={ghost ? '8 6' : undefined}
-			opacity={ghost ? 0.7 : 1}
-		/>
-	{:else}
-		<polygon
-			points={STAR}
-			fill={ghost ? 'none' : 'currentColor'}
-			stroke={ghost ? 'currentColor' : 'none'}
-			stroke-width="4"
-			stroke-linejoin="round"
-			stroke-dasharray={ghost ? '8 6' : undefined}
-			opacity={ghost ? 0.7 : 1}
+		<Glyph
+			{shape}
+			x={50}
+			y={50}
+			{r}
+			gap={8}
+			outlineWidth={3.5}
+			outline="solid"
+			class="text-zinc-200"
 		/>
 	{/if}
+	<Glyph {shape} x={50} y={50} {r} {ghost} />
 </svg>

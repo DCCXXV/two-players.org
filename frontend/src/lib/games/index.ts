@@ -10,6 +10,12 @@ import cram from './cram';
 import { coloringGame } from './coloring';
 import clobber from './clobber';
 import hackenbush from './hackenbush';
+import gomoku from './gomoku';
+import nineMensMorris from './nine-mens-morris';
+import oware from './oware';
+import konane from './konane';
+import toadsAndFrogs from './toads-and-frogs';
+import chomp from './chomp';
 
 type AnyGameModule = GameModule<BaseState & Record<string, unknown>, unknown>;
 
@@ -28,7 +34,13 @@ export const GAME_MODULES: Record<string, AnyGameModule> = {
 	snort: register(coloringGame(false)),
 	col: register(coloringGame(true)),
 	clobber: register(clobber),
-	hackenbush: register(hackenbush)
+	hackenbush: register(hackenbush),
+	gomoku: register(gomoku),
+	'nine-mens-morris': register(nineMensMorris),
+	oware: register(oware),
+	konane: register(konane),
+	'toads-and-frogs': register(toadsAndFrogs),
+	chomp: register(chomp)
 };
 
 export function getGameModule(id: string): AnyGameModule | undefined {
