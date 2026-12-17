@@ -9,7 +9,7 @@
 	import { getGameModule } from '$lib/games';
 	import type { BaseState } from '$lib/games/types';
 	import { seeded } from '$lib/games/hackenbush/picture';
-	import { autoMove } from './auto';
+	import { autoMove, bendLine } from './auto';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -30,7 +30,8 @@
 		];
 		for (const [i, step] of steps.entries()) {
 			if (state.winner !== '') break;
-			const move = typeof step === 'function' ? step(state) : step;
+			let move = typeof step === 'function' ? step(state) : step;
+			if (data.game === 'sprouts') move = bendLine(state as never, move as never);
 			const next = module.rules!.play(state, state.currentTurn === 1 ? 1 : 0, move);
 			if (!next) throw new Error(`${data.game}: illegal move ${i} ${JSON.stringify(move)}`);
 			state = next;

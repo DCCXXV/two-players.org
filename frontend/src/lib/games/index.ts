@@ -16,6 +16,12 @@ import oware from './oware';
 import konane from './konane';
 import toadsAndFrogs from './toads-and-frogs';
 import chomp from './chomp';
+import kayles from './kayles';
+import sim from './sim';
+import bridgIt from './bridg-it';
+import dodgem from './dodgem';
+import phutball from './phutball';
+import sprouts from './sprouts';
 
 type AnyGameModule = GameModule<BaseState & Record<string, unknown>, unknown>;
 
@@ -40,7 +46,13 @@ export const GAME_MODULES: Record<string, AnyGameModule> = {
 	oware: register(oware),
 	konane: register(konane),
 	'toads-and-frogs': register(toadsAndFrogs),
-	chomp: register(chomp)
+	chomp: register(chomp),
+	kayles: register(kayles),
+	sim: register(sim),
+	'bridg-it': register(bridgIt),
+	dodgem: register(dodgem),
+	phutball: register(phutball),
+	sprouts: register(sprouts)
 };
 
 export function getGameModule(id: string): AnyGameModule | undefined {

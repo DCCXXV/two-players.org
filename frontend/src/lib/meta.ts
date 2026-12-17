@@ -75,7 +75,7 @@ function gameJsonLd(url: URL, game: GameConfig, description: string): Record<str
 export function gameMeta(url: URL, game: GameConfig, overrides: Partial<Meta> = {}): Meta {
 	const description = GAME_GUIDES[game.id]?.metaDescription ?? game.description;
 	return {
-		title: `Play ${game.displayName} Online 1v1 with a Friend`,
+		title: `Play ${game.searchName ?? game.displayName} Online 1v1 with a Friend`,
 		description,
 		url: canonical(url),
 		image: `${url.origin}/img/og/${game.id}.png`,

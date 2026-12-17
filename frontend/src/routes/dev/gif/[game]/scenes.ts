@@ -42,6 +42,8 @@ function topEdge(state: Record<string, unknown>) {
 	return { edge: pool[0].i };
 }
 
+const bend = (from: number, to: number, height: number): SceneMove => ({ from, to, height });
+
 function finish(frames: Frame[]): Frame[] {
 	frames[frames.length - 1].holdMs = END_MS;
 	return frames;
@@ -444,6 +446,125 @@ export const SCENES: Record<string, () => Scene | MoveScene> = {
 			[1, 0]
 		].map(([row, col]) => ({ row, col })),
 		moveMs: 800,
+		still: 6
+	}),
+	kayles: () => ({
+		width: 680,
+		moves: [
+			[5, 1],
+			[9, 1],
+			[11, 2],
+			[2, 2],
+			[7, 1],
+			[0, 1],
+			[4, 1],
+			[6, 1],
+			[8, 1],
+			[10, 1]
+		].map(([pin, count]) => ({ pin, count })),
+		moveMs: 800,
+		still: 4
+	}),
+	sim: () => ({
+		width: 520,
+		moves: [
+			[0, 3],
+			[1, 4],
+			[1, 2],
+			[2, 5],
+			[4, 5],
+			[0, 1],
+			[2, 3],
+			[3, 4],
+			[0, 5],
+			[2, 4],
+			[1, 5],
+			[0, 2],
+			[1, 3]
+		].map(([from, to]) => ({ from, to })),
+		moveMs: 700
+	}),
+	'bridg-it': () => ({
+		width: 560,
+		moves: [
+			[5, 5],
+			[7, 5],
+			[6, 4],
+			[7, 3],
+			[4, 6],
+			[3, 7],
+			[4, 8],
+			[3, 9],
+			[6, 2],
+			[7, 1],
+			[4, 10],
+			[3, 11],
+			[6, 6],
+			[7, 7],
+			[6, 8],
+			[7, 9],
+			[6, 10],
+			[8, 10],
+			[7, 11],
+			[9, 11]
+		].map(([row, col]) => ({ row, col })),
+		moveMs: 500
+	}),
+	dodgem: () => ({ width: 480, seed: 4, moves: [], auto: 40, moveMs: 650, still: 8 }),
+	phutball: () => ({
+		width: 480,
+		moves: [
+			{ place: [8, 7] },
+			{ place: [10, 7] },
+			{ place: [6, 7] },
+			{ place: [11, 7] },
+			{ place: [5, 8] },
+			{ place: [13, 7] },
+			{ place: [4, 10] },
+			{ place: [14, 6] },
+			{ place: [2, 10] },
+			{ place: [16, 6] },
+			{
+				jumps: [
+					[7, 7],
+					[5, 7],
+					[5, 9],
+					[3, 11]
+				]
+			},
+			{ place: [4, 11] },
+			{ place: [2, 11] },
+			{
+				jumps: [[5, 11]]
+			},
+			{ place: [4, 10] },
+			{ place: [6, 11] },
+			{
+				jumps: [
+					[3, 9],
+					[1, 11]
+				]
+			},
+			{ place: [8, 9] },
+			{ place: [0, 11] },
+			{ place: [3, 12] },
+			{ jumps: [[-1, 11]] }
+		],
+		moveMs: 600,
+		still: 10
+	}),
+	sprouts: () => ({
+		width: 520,
+		moves: [
+			bend(1, 2, 60),
+			bend(0, 1, 90),
+			bend(0, 2, -90),
+			bend(4, 5, 50),
+			bend(3, 6, 45),
+			bend(1, 2, 190),
+			bend(0, 8, 0)
+		],
+		moveMs: 900,
 		still: 6
 	}),
 	hackenbush: () => ({

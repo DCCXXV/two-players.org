@@ -12,6 +12,9 @@ import {
 } from '$lib/games/nine-mens-morris';
 import { legalPits, type OwareState } from '$lib/games/oware';
 import { landings, removals, type KonaneState } from '$lib/games/konane';
+import { finishStroke, middleChoice, route } from '$lib/games/sprouts/stroke';
+import type { SproutsMove, SproutsState } from '$lib/games/sprouts';
+import { directions, type DodgemMove, type DodgemState } from '$lib/games/dodgem';
 import { movableCells, type ToadsState } from '$lib/games/toads-and-frogs';
 
 type State = Record<string, unknown> & { currentTurn: number; winner: string };
@@ -42,7 +45,65 @@ function konaneMoves(state: KonaneState, side: Side) {
 	);
 }
 
+function sproutsMoves(state: SproutsState): SproutsMove[] {
+	return state.dots.flatMap((_, from) =>
+		state.dots.slice(from).flatMap((_, i) => {
+			const line = route(state, from, from + i);
+			return line ? [{ ...line, dot: middleChoice(state, line) }] : [];
+		})
+	);
+}
+
+export function bendLine(
+	state: SproutsState,
+	{ from, to, height }: { from: number; to: number; height: number }
+): SproutsMove | null {
+	if (height === 0) {
+		const line = route(state, from, to);
+		return line && { ...line, dot: middleChoice(state, line) };
+	}
+	const [a, b] = [state.dots[from], state.dots[to]];
+	const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+	const curve = Array.from({ length: 30 }, (_, i): [number, number] => {
+		const t = (i + 1) / 31;
+		const lift = (height * Math.sin(Math.PI * t)) / length;
+		return [
+			a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) * lift,
+			a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) * lift
+		];
+	});
+	const line = finishStroke(state, from, to, curve);
+	return line && { ...line, dot: middleChoice(state, line) };
+}
+
+function dodgemMoves(state: DodgemState, side: Side): DodgemMove[] {
+	return state.board.flatMap((row, r) =>
+		row.flatMap((_, c) =>
+			directions(state.board, side, r, c).map((direction) => ({ row: r, col: c, direction }))
+		)
+	);
+}
+
+const dodgemProgress = (state: DodgemState, side: Side) =>
+	state.escaped[side] * 5 +
+	state.board
+		.flatMap((row, r) => row.map((value, c) => ({ value, steps: side === 0 ? c : 3 - r })))
+		.filter(({ value }) => value === (side === 0 ? 'P1' : 'P2'))
+		.reduce((sum, { steps }) => sum + steps, 0);
+
 const PLAYERS: Record<string, Player<never>> = {
+	sprouts: {
+		moves: sproutsMoves,
+		score: () => 0
+	} as Player<SproutsState>,
+	dodgem: {
+		moves: dodgemMoves,
+		score: (state: DodgemState, side: Side) =>
+			dodgemProgress(state, side) +
+			(dodgemMoves(state, other(side)).length === 0
+				? -100
+				: -0.6 * dodgemMoves(state, other(side)).length)
+	} as Player<DodgemState>,
 	'nine-mens-morris': {
 		moves: morrisMoves,
 		score: (state: MorrisState, side: Side) => {

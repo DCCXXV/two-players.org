@@ -10,6 +10,7 @@ export const GAME_MODES: { id: GameMode; label: string; short: string }[] = [
 export interface GameConfig {
 	id: string; // normalized lowercase with hyphens
 	displayName: string;
+	searchName?: string;
 	kind: 'impartial' | 'partizan';
 	tags: string[];
 	boardSize: string;
@@ -420,6 +421,149 @@ export const GAME_CONFIGS: Record<string, GameConfig> = {
 			'That square and every square below and to the right of it are eaten',
 			'Both players can bite anywhere on the same bar',
 			'Leave your opponent with only the poisoned square to win'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	kayles: {
+		id: 'kayles',
+		displayName: 'Kayles',
+		kind: 'impartial',
+		tags: ['taking'],
+		boardSize: '13 pins',
+		modes: ['online', 'solo'],
+		path: 'kayles',
+		description:
+			'A row of bowling pins. Knock down one pin or two that stand side by side. Whoever knocks down the last pin wins.',
+		rules: [
+			'Knock down any single pin',
+			'Or knock down two pins standing right next to each other',
+			'Pins with a gap between them do not count as neighbours',
+			'The second pin is already down when the game starts',
+			'Whoever knocks down the last pin wins'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	sim: {
+		id: 'sim',
+		displayName: 'Sim',
+		searchName: 'Sim Pencil Game',
+		kind: 'partizan',
+		tags: ['graph', 'misère'],
+		boardSize: '6 dots',
+		modes: ['online', 'solo'],
+		path: 'sim',
+		description:
+			'Six dots and two kinds of line. Take turns joining dots and avoid closing a triangle of your own lines, because the first to make one loses.',
+		rules: [
+			'Join any two dots that are not joined yet',
+			'Player 1 draws solid lines, Player 2 draws dotted lines',
+			'A triangle only counts if its corners are three of the six dots',
+			'Closing a triangle made only of your own lines loses the game',
+			'There is never a draw'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	'bridg-it': {
+		id: 'bridg-it',
+		displayName: 'Bridg-It',
+		kind: 'partizan',
+		tags: ['connection'],
+		boardSize: '6×6',
+		modes: ['online', 'solo'],
+		path: 'bridg-it',
+		description:
+			'Two grids of dots woven together. Build bridges between your own dots, cut off your opponent and be the first to join your two sides.',
+		rules: [
+			'Player 1 joins the top and bottom edges, Player 2 joins the left and right edges',
+			'Build one bridge per turn between two neighbouring dots of your own',
+			'Bridges can never cross',
+			'The first to connect their two edges wins, and there is never a draw'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	dodgem: {
+		id: 'dodgem',
+		displayName: 'Dodgem',
+		searchName: 'Dodgem Board Game',
+		kind: 'partizan',
+		tags: ['movement'],
+		boardSize: '4×4',
+		modes: ['online', 'solo'],
+		path: 'dodgem',
+		description:
+			'Drive your three cars off the far side of the board while getting in your opponent’s way. Block them in completely and you lose.',
+		rules: [
+			'Player 1 drives right, Player 2 drives up',
+			'Move one car one square forward or sideways, never backwards',
+			'Cars cannot enter an occupied square and nothing is captured',
+			'Your cars leave the board only across the far edge',
+			'The first to get all three cars off wins',
+			'If your opponent has no legal move on their turn, they win',
+			'If the same position comes up three times, the game is a draw'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	phutball: {
+		id: 'phutball',
+		displayName: 'Phutball',
+		kind: 'partizan',
+		tags: ['placement', 'movement'],
+		boardSize: '15×19',
+		modes: ['online', 'solo'],
+		path: 'phutball',
+		description:
+			'Also called Philosopher’s Football. Both players share one ball and the same men. Place a man or jump the ball over a line of men to reach your goal.',
+		rules: [
+			'On your turn either place one man or move the ball',
+			'The ball jumps in a straight line over one or more touching men to the next empty point',
+			'Men that are jumped over are removed right away',
+			'You may keep jumping in any direction for as long as you can',
+			'Player 1 scores on or past the top line, Player 2 on or past the bottom line',
+			'The ball can leave the board only past a goal line'
+		],
+		sounds: {
+			move1: '/sounds/move1.wav',
+			move2: '/sounds/move2.wav',
+			gameOver: '/sounds/gameOver.wav'
+		}
+	},
+	sprouts: {
+		id: 'sprouts',
+		displayName: 'Sprouts',
+		kind: 'impartial',
+		tags: ['graph'],
+		boardSize: '3 dots',
+		modes: ['online', 'solo'],
+		path: 'sprouts',
+		description:
+			'Join dots with a curved line and add a new dot on it. Lines never cross and each dot takes at most three. The last player able to draw wins.',
+		rules: [
+			'Draw a line from one dot to another, or from a dot back to itself',
+			'Lines cannot cross or touch any other line',
+			'Place a new dot somewhere on the line you just drew',
+			'A dot can have at most three lines, and a new dot already has two',
+			'Lines move apart a little after each turn to leave room',
+			'If you cannot draw a line on your turn, you lose'
 		],
 		sounds: {
 			move1: '/sounds/move1.wav',

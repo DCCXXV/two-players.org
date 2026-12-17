@@ -261,5 +261,95 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
 			'On a square bar the first player wins by taking the square diagonally next to the poison and then mirroring.',
 			'Big bites early are risky. Small bites keep your options open and leave your opponent more ways to go wrong.'
 		]
+	},
+	kayles: {
+		metaDescription:
+			'Play Kayles online 1v1. Knock down one pin or two neighbouring pins and take the last one to win. Free and with no account needed, just share the link.',
+		about: [
+			'Kayles was published by Henry Dudeney in The Canterbury Puzzles. Two players bowl at a row of pins so skilfully that they can always knock down any single pin or any two that stand side by side. Whoever takes the last pin wins.',
+			'This is Dudeney’s original setup of 13 pins with the second one already down. With a full row the first player can hit the middle and then copy every move, so the missing pin is what makes the game interesting. Richard Guy and Cedric Smith worked out the full theory of Kayles in 1956.'
+		],
+		strategy: [
+			'Aim to leave two identical groups. From then on copy every move your opponent makes in the other group and you will take the last pin.',
+			'With a single unbroken row, hit the middle. Take one pin if the row is odd and two if it is even.',
+			'Single pins cancel out in pairs, and so do any two groups of the same size.',
+			'Groups of 1, 2 and 3 pins together are a losing position for the player to move.',
+			'From the opening position only two first moves win against perfect play. Can you find them?'
+		]
+	},
+	sim: {
+		metaDescription:
+			'Play Sim online 1v1, the pencil game on six dots. Join dots and never close a triangle of your own lines. Free and with no account needed, just share the link.',
+		about: [
+			'Sim is a pencil and paper game named after Gustavus Simmons, who described it in 1969. Six dots are placed in a hexagon and two players take turns joining them, each with their own kind of line. The first to complete a triangle of their own lines loses.',
+			'A draw is impossible. Ramsey theory proves that however you draw the 15 lines between six dots in two colours, there is always a triangle in a single colour. Computers have shown that the second player can always win, but the winning strategy is hard to remember.'
+		],
+		strategy: [
+			'Count your safe lines, the ones that would not close a triangle of your own. The player who runs out first loses.',
+			'Try to draw lines that are unsafe for your opponent later anyway and keep your own safe lines for the end.',
+			'Two of your lines meeting at a dot make the line between their far ends unsafe for you, so avoid piling up lines at one dot.',
+			'A triangle with mixed lines is harmless. Use lines that are already part of one.',
+			'Only the six dots count as corners. Places where lines cross in the middle do not matter.'
+		]
+	},
+	'bridg-it': {
+		metaDescription:
+			'Play Bridg-It online 1v1, also known as the Game of Gale. Build bridges and connect your two sides first. Free and with no account needed, just share the link.',
+		about: [
+			'Bridg-It was invented by the mathematician David Gale and became popular as the Game of Gale when Martin Gardner wrote about it in Scientific American in 1958. It was later sold as a board game. Each player has their own grid of dots, and the two grids are woven together so that every bridge blocks one of the opponent’s.',
+			'Like Hex, it can never end in a draw. Unlike Hex, a simple winning strategy is known. Oliver Gross found a way to pair up the bridges so that the player who moves first can always win. Bridg-It is a special case of the Shannon switching game.'
+		],
+		strategy: [
+			'Every bridge you build also blocks one of your opponent’s, so look for moves that do both jobs at once.',
+			'Block from a distance. A bridge right in front of your opponent’s chain is easy to walk around.',
+			'Look for double threats. If two different bridges would connect the same two groups, your opponent can only stop one.',
+			'The centre matters most early on, because chains from there can turn either way.',
+			'The first player has the advantage, so take turns going first if you play several games.'
+		]
+	},
+	dodgem: {
+		metaDescription:
+			'Play the Dodgem board game online 1v1. Drive your cars off the board and get in your opponent’s way. Free and with no account needed, just share the link.',
+		about: [
+			'Dodgem was invented by Colin Vout in 1972 while he was a mathematics student at Cambridge, and it appears in Winning Ways for your Mathematical Plays. Each player drives their cars across the board and off the far side, one going right and the other going up.',
+			'The smallest version on a 3×3 board is a win for the player who moves first. This is the 4×4 board with three cars each, where perfect play from both sides leads to a draw, so it takes a mistake to lose.'
+		],
+		strategy: [
+			'Getting in the way is worth as much as moving forward. A car that blocks another one can gain you several turns.',
+			'Never trap your opponent completely. A player with no legal move on their turn wins.',
+			'Sideways moves are useful as waiting moves when you want your opponent to commit first.',
+			'Count the moves each side still needs. If you are ahead in the race, open the way and run.',
+			'Cars one behind the other slow each other down, so spread them out early.'
+		]
+	},
+	phutball: {
+		metaDescription:
+			'Play Phutball online 1v1, John Conway’s Philosopher’s Football. Place men, chain jumps and bring the ball to your goal line. Free and with no account needed.',
+		about: [
+			'Phutball is short for Philosopher’s Football. It was described by John Conway, Elwyn Berlekamp and Richard Guy in Winning Ways for your Mathematical Plays. There is one ball, and every man on the board belongs to both players.',
+			'On each turn you either add a man or send the ball jumping over lines of men, as many jumps in a row as you like. One good chain can cross the whole board. Just checking whether a player can win in a single turn is known to be a hard problem for computers.'
+		],
+		strategy: [
+			'Build paths with gaps. Men on every other point in front of the ball make a chain of jumps.',
+			'Every path can be used by both players. Before you add a man, check what your opponent could do with it.',
+			'Break a dangerous path by placing a man on an empty point where the ball would land.',
+			'You do not have to take every jump. Stopping early can leave men on the board that still help you.',
+			'Jumping backwards first can be worth it if it lines the ball up with a longer path.'
+		]
+	},
+	sprouts: {
+		metaDescription:
+			'Play Sprouts online 1v1, the pencil and paper game by John Conway. Draw lines between dots and make the last move. Free and with no account needed.',
+		about: [
+			'Sprouts was invented in 1967 by John Conway and Michael Paterson at the University of Cambridge and became famous through Martin Gardner’s column in Scientific American. All you need is a few dots. Each turn joins two dots with a line and adds a new dot on that line.',
+			'It looks as if it could go on forever, but a game that starts with n dots always ends within 3n minus 1 moves. From three dots that means eight moves at most. With perfect play the first player wins from three dots, and the general pattern for larger games is still an unproven conjecture.'
+		],
+		strategy: [
+			'Count the dots that can still take a line at the end. Those survivors decide whether the game lasts an odd or even number of moves.',
+			'Closed loops split the board. A dot alone inside a loop with one free line can never be used again.',
+			'Where you place the new dot matters as much as the line, because it decides which side it can be reached from.',
+			'From three dots a game lasts between six and eight moves. The first player wants seven and the second player wants six or eight.',
+			'Try to trap exactly as many dots as you need to make the last move yours.'
+		]
 	}
 };
