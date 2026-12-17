@@ -12,6 +12,11 @@
 	let isPrivateRoom = $state(false);
 	let roomNameValue = $state('');
 	let userHasEditedName = false;
+	let form: HTMLFormElement;
+
+	export function submit() {
+		form.requestSubmit();
+	}
 
 	$effect(() => {
 		if (displayName && !userHasEditedName) {
@@ -37,8 +42,8 @@
 	}
 </script>
 
-<div class="w-full bg-zinc-800 border-b-1 border-zinc-700 p-4 md:max-w-120">
-	<form class="flex flex-col gap-4" onsubmit={handleCreateRoom}>
+<div class="w-full border-b-1 border-zinc-700 bg-zinc-800 p-4 md:max-w-120">
+	<form id="create-room" bind:this={form} class="flex flex-col gap-4" onsubmit={handleCreateRoom}>
 		<input
 			name="roomName"
 			class="input app-heading w-full min-w-0 rounded-none border-0 border-b-1 border-zinc-500 bg-zinc-800 text-2xl text-blue-400 hover:border-blue-400 focus:ring-0"

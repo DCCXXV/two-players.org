@@ -22,6 +22,7 @@
 	let activeMode = $derived(page.url.searchParams.get('mode') === 'solo' ? 'solo' : 'online');
 
 	let isCreatingRoom = $state(false);
+	let createRoomForm = $state<CreateRoomForm>();
 
 	async function handleRoomCreation(options: {
 		Name: string;
@@ -99,7 +100,12 @@
 			<SoloGame {module} />
 		{:else}
 			{#if $displayName}
-				<CreateRoomForm {gameConfig} displayName={$displayName} onRoomCreate={handleRoomCreation} />
+				<CreateRoomForm
+					bind:this={createRoomForm}
+					{gameConfig}
+					displayName={$displayName}
+					onRoomCreate={handleRoomCreation}
+				/>
 			{:else}
 				<div
 					class="flex w-full items-center justify-center border-2 border-zinc-500 p-4 md:max-w-120"
@@ -109,7 +115,7 @@
 			{/if}
 
 			<div class="mt-8">
-				<RoomsTable gameId={gameConfig.id} emptyText="No open rooms for this game. Create one!" />
+				<RoomsTable gameId={gameConfig.id} onCreate={() => createRoomForm?.submit()} />
 			</div>
 		{/if}
 

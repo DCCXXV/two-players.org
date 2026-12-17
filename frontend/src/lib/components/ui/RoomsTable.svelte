@@ -4,11 +4,7 @@
 	import { rooms, roomsLoading, roomsError, loadRooms } from '$lib/rooms';
 	import { you } from '$lib/you';
 
-	let {
-		gameId,
-		id,
-		emptyText = 'No open rooms right now. Pick a game and create one!'
-	}: { gameId?: string; id?: string; emptyText?: string } = $props();
+	let { gameId, id, onCreate }: { gameId?: string; id?: string; onCreate?: () => void } = $props();
 
 	let visible = $derived(gameId ? $rooms.filter((room) => room.game_type === gameId) : $rooms);
 
@@ -45,7 +41,19 @@
 		</div>
 	{:else if visible.length === 0}
 		<div class="border-b-1 border-zinc-700 bg-zinc-800 p-6 text-center text-zinc-400">
-			{emptyText}
+			{#if onCreate}
+				No open rooms for this game.
+				<a
+					href="#create-room"
+					class="text-blue-400 underline"
+					onclick={(event) => {
+						event.preventDefault();
+						onCreate();
+					}}>Create one!</a
+				>
+			{:else}
+				No open rooms right now. Pick a game and create one!
+			{/if}
 		</div>
 	{:else}
 		<div class="overflow-x-auto">
