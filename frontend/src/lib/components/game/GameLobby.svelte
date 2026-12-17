@@ -3,6 +3,7 @@
 	import { GAME_MODES, type GameConfig } from '$lib/config/games';
 	import CreateRoomForm from '$lib/components/forms/CreateRoomForm.svelte';
 	import RoomsTable from '$lib/components/ui/RoomsTable.svelte';
+	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import GameInfo from '$lib/components/game/GameInfo.svelte';
 	import GameGuide from '$lib/components/game/GameGuide.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -99,20 +100,12 @@
 		{#if activeMode === 'solo' && module?.rules}
 			<SoloGame {module} />
 		{:else}
-			{#if $displayName}
-				<CreateRoomForm
-					bind:this={createRoomForm}
-					{gameConfig}
-					displayName={$displayName}
-					onRoomCreate={handleRoomCreation}
-				/>
-			{:else}
-				<div
-					class="flex w-full items-center justify-center border-2 border-zinc-500 p-4 md:max-w-120"
-				>
-					<p class="text-zinc-400">Initializing...</p>
-				</div>
-			{/if}
+			<CreateRoomForm
+				bind:this={createRoomForm}
+				{gameConfig}
+				displayName={$displayName}
+				onRoomCreate={handleRoomCreation}
+			/>
 
 			<div class="mt-8">
 				<RoomsTable gameId={gameConfig.id} onCreate={() => createRoomForm?.submit()} />
@@ -130,7 +123,10 @@
 </div>
 
 {#if isCreatingRoom}
-	<div class="fixed inset-0 z-10 flex items-center justify-center bg-black/50 opacity-80">
+	<div
+		class="fixed inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-black/50 opacity-80"
+	>
+		<Spinner class="size-14" />
 		<p class="app-heading text-xl">Creating room...</p>
 	</div>
 {/if}

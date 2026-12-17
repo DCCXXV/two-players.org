@@ -3,6 +3,7 @@
 	import '../app.css';
 	import { page as pageStore } from '$app/state';
 	import { onMount } from 'svelte';
+	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import HeaderWave from '$lib/components/ui/HeaderWave.svelte';
 	import Footer from '$lib/components/ui/Footer.svelte';
 	import PageMeta from '$lib/components/ui/PageMeta.svelte';
@@ -11,7 +12,6 @@
 	import {
 		connectWebSocket,
 		disconnectWebSocket,
-		isConnected,
 		displayName,
 		gameState,
 		updateDisplayName
@@ -119,15 +119,17 @@
 			{/each}
 		</nav>
 		<HeaderWave />
-		{#if $isConnected && $displayName}
+		{#if $displayName}
 			<button
 				onclick={openNameModal}
-				class="h-10 max-w-35 shrink-0 cursor-pointer truncate rounded-none border-0 bg-transparent text-zinc-300 hover:text-blue-400 focus:ring-0 sm:text-lg"
+				class="h-10 max-w-35 min-w-26 shrink-0 cursor-pointer truncate rounded-none border-0 bg-transparent text-right text-zinc-300 hover:text-blue-400 focus:ring-0 sm:text-lg"
 			>
 				{$displayName}
 			</button>
-		{:else if $isConnected}
-			<span class="shrink-0 text-blue-400">Loading...</span>
+		{:else}
+			<span class="flex min-w-26 shrink-0 items-center justify-center"
+				><Spinner class="size-6" /></span
+			>
 		{/if}
 	</header>
 	<div class="xl-landscape:px-16 mt-4 min-h-[calc(100dvh-4rem)] w-full bg-zinc-900 px-4">

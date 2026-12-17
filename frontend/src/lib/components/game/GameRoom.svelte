@@ -21,6 +21,7 @@
 	import type { Side } from '$lib/games/types';
 	import SideMarker from './SideMarker.svelte';
 	import StatusLine from './StatusLine.svelte';
+	import Spinner from '$lib/components/ui/Spinner.svelte';
 
 	interface Room {
 		id: string;
@@ -305,8 +306,7 @@
 	</div>
 {:else}
 	<div class="text-center">
-		<h1 class="app-heading text-warning-400 text-3xl">Loading Room...</h1>
-		<p class="mb-4 text-zinc-400">Connecting to the room, please wait.</p>
+		<Spinner class="mb-4 size-14" />
 		<p class="text-sm text-zinc-500">
 			If this is taking too long, you can
 			<a href={`/play/${gameConfig.path}`} class="text-blue-400 hover:underline">return to lobby</a

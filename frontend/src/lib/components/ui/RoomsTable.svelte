@@ -3,6 +3,7 @@
 	import { GAME_CONFIGS } from '$lib/config/games';
 	import { rooms, roomsLoading, roomsError, loadRooms } from '$lib/rooms';
 	import { you } from '$lib/you';
+	import Spinner from '$lib/components/ui/Spinner.svelte';
 
 	let { gameId, id, onCreate }: { gameId?: string; id?: string; onCreate?: () => void } = $props();
 
@@ -27,8 +28,8 @@
 		<h2 class="text-xl font-semibold text-zinc-200">Open rooms</h2>
 	</div>
 	{#if $roomsLoading}
-		<div class="border-b-1 border-zinc-700 bg-zinc-800 p-6 text-center text-zinc-400">
-			Loading rooms...
+		<div class="flex justify-center border-b-1 border-zinc-700 bg-zinc-800 p-6">
+			<Spinner class="size-6" />
 		</div>
 	{:else if $roomsError}
 		<div class="border-b-1 border-zinc-700 bg-zinc-800 p-6 text-center">

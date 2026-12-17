@@ -2,42 +2,42 @@
 	const HEIGHT = 24;
 	const MID = HEIGHT / 2;
 	const AMPLITUDE = 3;
-	const PERIOD = 20;
-	const STEP = 1;
-	const DOT_SPACING = PERIOD * 1.5;
+	const HALF_PERIOD = 10;
+	const DOT_SPACING = HALF_PERIOD * 3;
+	const MAX_DOTS = 128;
+	const CURVE = HALF_PERIOD * 0.3642;
 
 	let width = $state(0);
 
-	function waveY(x: number): number {
-		return MID - AMPLITUDE * Math.sin((2 * Math.PI * (x - PERIOD / 4)) / PERIOD);
-	}
+	let count = $derived(width > 0 ? Math.min(MAX_DOTS, Math.ceil(width / DOT_SPACING)) : MAX_DOTS);
+	let length = $derived(count * DOT_SPACING);
 
 	let path = $derived.by(() => {
-		if (width <= 0) return '';
-		const parts: string[] = [];
-		for (let x = 0; x <= width; x += STEP) {
-			parts.push(`${parts.length ? 'L' : 'M'}${x.toFixed(1)},${waveY(x).toFixed(2)}`);
+		let d = `M${-HALF_PERIOD / 2},${MID - AMPLITUDE}`;
+		for (let i = 0; i <= count * 3; i++) {
+			const dy = (i % 2 === 0 ? 2 : -2) * AMPLITUDE;
+			d += `c${CURVE},0 ${HALF_PERIOD - CURVE},${dy} ${HALF_PERIOD},${dy}`;
 		}
-		return parts.join(' ');
+		return d;
 	});
 
-	let dots = $derived.by(() => {
-		const list: { x: number; y: number; color: 'blue' | 'red' }[] = [];
-		const count = Math.floor((width - PERIOD) / DOT_SPACING);
-		const offset = (width - count * DOT_SPACING) / 2;
-		const start = Math.round((offset - PERIOD / 2) / PERIOD) * PERIOD + PERIOD / 2;
-		for (let i = 0; i <= count; i++) {
-			const x = start + i * DOT_SPACING;
-			if (x < 4 || x > width - 4) continue;
-			list.push({ x, y: waveY(x), color: i % 2 === 0 ? 'blue' : 'red' });
-		}
-		return list;
-	});
+	let dots = $derived(
+		Array.from({ length: count }, (_, i) => ({
+			x: (i + 0.5) * DOT_SPACING,
+			y: i % 2 === 0 ? MID - AMPLITUDE : MID + AMPLITUDE,
+			color: i % 2 === 0 ? 'blue' : 'red'
+		}))
+	);
 </script>
 
 <div class="h-6 min-w-0 flex-1" bind:clientWidth={width} aria-hidden="true">
-	{#if width >= PERIOD * 2}
-		<svg {width} height={HEIGHT} viewBox="0 0 {width} {HEIGHT}" class="block overflow-visible">
+	<div class="wave mx-auto h-6">
+		<svg
+			width={length}
+			height={HEIGHT}
+			viewBox="0 0 {length} {HEIGHT}"
+			class="block max-w-none overflow-visible"
+		>
 			<path
 				d={path}
 				fill="none"
@@ -57,10 +57,16 @@
 				/>
 			{/each}
 		</svg>
-	{/if}
+	</div>
 </div>
 
 <style>
+	.wave {
+		width: 100%;
+		width: round(down, 100%, 30px);
+		overflow-x: clip;
+	}
+
 	.wave-dot {
 		filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 6px currentColor);
 		animation: wave-glow 3.5s ease-in-out infinite;
