@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { GAME_CONFIGS } from '$lib/config/games';
-	import { rooms, roomsLoading, roomsError, loadRooms } from '$lib/rooms';
+	import { rooms, roomsLoading } from '$lib/rooms';
 	import { you } from '$lib/you';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 
@@ -17,10 +16,6 @@
 		const hours = Math.floor(minutes / 60);
 		return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 	}
-
-	onMount(() => {
-		loadRooms();
-	});
 </script>
 
 <section {id} class="mb-10">
@@ -30,15 +25,6 @@
 	{#if $roomsLoading}
 		<div class="flex justify-center border-b-1 border-zinc-700 bg-zinc-800 p-6">
 			<Spinner class="size-6" />
-		</div>
-	{:else if $roomsError}
-		<div class="border-b-1 border-zinc-700 bg-zinc-800 p-6 text-center">
-			<p class="text-red-400">Error: {$roomsError}</p>
-			<button
-				type="button"
-				class="mt-4 cursor-pointer bg-blue-400 px-6 py-1.5 font-semibold text-zinc-950 hover:bg-blue-300"
-				onclick={loadRooms}>Try again</button
-			>
 		</div>
 	{:else if visible.length === 0}
 		<div class="border-b-1 border-zinc-700 bg-zinc-800 p-6 text-center text-zinc-400">
@@ -78,17 +64,17 @@
 							{#if !gameId}
 								<td class="px-3 py-2 text-zinc-300">{game?.displayName ?? room.game_type}</td>
 							{/if}
-							<td class="px-3 py-2 text-zinc-300">{room.other_player ? '2/2' : '1/2'}</td>
+							<td class="px-3 py-2 text-zinc-300">{room.players}/2</td>
 							<td class="hidden px-3 py-2 text-zinc-400 sm:table-cell">
 								{timeAgo(room.created_at)}
 							</td>
 							<td class="px-3 py-2 text-right">
 								<a
 									href="/play/{game?.path ?? room.game_type}/{room.id}"
-									class={room.other_player
+									class={room.players >= 2
 										? 'border-1 border-zinc-700 px-3 py-1 text-zinc-200 hover:border-blue-400'
 										: 'bg-blue-400 px-3 py-1 font-semibold text-zinc-950 hover:bg-blue-300'}
-									>{room.other_player ? 'Watch' : 'Join'}</a
+									>{room.players >= 2 ? 'Watch' : 'Join'}</a
 								>
 							</td>
 						</tr>

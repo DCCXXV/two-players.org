@@ -7,17 +7,12 @@ Play classic combinatorial games against a friend in your browser. No sign up ne
 
 ## Run locally
 
-You need Go, Bun and PostgreSQL.
+You need Go and Bun. Rooms live in the backend's memory, so there is no database to set up.
 
 ```bash
-# database
-createdb twoplayers
-psql twoplayers -f backend/db/migrate/000001_create_initial_tables.up.sql
-psql twoplayers -f backend/db/migrate/000002_host_leave_cascade.up.sql
-
 # backend on :8080
 cd backend
-DATABASE_URL="postgres://localhost/twoplayers?sslmode=disable" go run ./cmd/server
+go run ./cmd/server
 
 # frontend on :5173
 cd frontend

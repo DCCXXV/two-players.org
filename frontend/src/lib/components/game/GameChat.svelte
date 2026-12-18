@@ -1,7 +1,11 @@
 <script lang="ts">
-	import { chatMessages, sendWebSocketMessage, displayName } from '$lib/socketStore';
+	import { room, me, sendChat } from '$lib/socketStore';
 	import { Send } from 'lucide-svelte';
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
+
+	let { roomId }: { roomId: string } = $props();
+
+	let messages = $derived($room?.roomId === roomId ? $room.chat : []);
 
 	let messageInput = $state('');
 	let chatContainer: HTMLDivElement;
@@ -10,14 +14,7 @@
 		const trimmed = messageInput.trim();
 		if (!trimmed) return;
 
-		sendWebSocketMessage({
-			type: 'chat_message',
-			payload: {
-				message: trimmed
-			}
-		});
-
-		messageInput = '';
+		if (sendChat(roomId, trimmed)) messageInput = '';
 	}
 
 	function handleKeyPress(e: KeyboardEvent) {
@@ -28,7 +25,7 @@
 	}
 
 	$effect(() => {
-		if ($chatMessages && chatContainer) {
+		if (messages && chatContainer) {
 			tick().then(() => {
 				chatContainer.scrollTop = chatContainer.scrollHeight;
 			});
@@ -49,30 +46,29 @@
 	</div>
 
 	<div bind:this={chatContainer} class="flex-1 overflow-y-auto border-zinc-700 bg-zinc-900 p-1">
-		{#if $chatMessages.length === 0}
+		{#if messages.length === 0}
 			<div class="flex h-full items-center justify-center">
 				<p class="text-sm text-zinc-500">No messages yet...</p>
 			</div>
 		{:else}
 			<div class="flex flex-col gap-2">
-				{#each $chatMessages as message}
+				{#each messages as message, index (index)}
 					<div
-						class="rounded-0 border-b-1 border-zinc-700 bg-zinc-900 p-2 {message.displayName ===
-						$displayName
+						class="rounded-0 border-b-1 border-zinc-700 bg-zinc-900 p-2 {message.from === $me?.id
 							? 'border-l-2 border-l-blue-400'
 							: 'border-l-2 border-l-zinc-700'}"
 					>
 						<div class="mb-1 flex items-baseline justify-between gap-2">
 							<span
-								class="text-sm font-bold {message.displayName === $displayName
+								class="text-sm font-bold {message.from === $me?.id
 									? 'text-blue-400'
 									: 'text-zinc-300'}"
 							>
-								{message.displayName === $displayName ? 'You' : message.displayName}
+								{message.from === $me?.id ? 'You' : message.name}
 							</span>
-							<span class="text-xs text-zinc-500">{formatTime(message.timestamp)}</span>
+							<span class="text-xs text-zinc-500">{formatTime(message.at)}</span>
 						</div>
-						<p class="text-sm break-words text-zinc-200">{message.message}</p>
+						<p class="text-sm break-words text-zinc-200">{message.text}</p>
 					</div>
 				{/each}
 			</div>

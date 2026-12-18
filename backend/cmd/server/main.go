@@ -1,18 +1,19 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"os"
-	"strings"
+	"os/signal"
+	"syscall"
+	"time"
 
-	db "github.com/DCCXXV/twoplayers/backend/db/sqlc"
 	"github.com/DCCXXV/twoplayers/backend/internal/config"
-	"github.com/DCCXXV/twoplayers/backend/internal/database"
 	_ "github.com/DCCXXV/twoplayers/backend/internal/games"
 	"github.com/DCCXXV/twoplayers/backend/internal/handlers"
 	appLogger "github.com/DCCXXV/twoplayers/backend/internal/logger"
 	"github.com/DCCXXV/twoplayers/backend/internal/realtime"
-	"github.com/DCCXXV/twoplayers/backend/internal/service"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
@@ -20,64 +21,51 @@ import (
 func main() {
 	appLogger.Init()
 	log := appLogger.Get()
+	cfg := config.LoadConfig()
 
-	cfg, err := config.LoadConfig()
-	if err != nil {
-		log.Error("FATAL: Failed to load configuration", "error", err)
-		os.Exit(1)
-	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	pool, err := database.NewDatabaseConnection(cfg)
-	if err != nil {
-		log.Error("FATAL: Failed to connect to database", "error", err)
-		os.Exit(1)
-	}
-	defer pool.Close()
-
-	queries := db.New(pool)
-
-	roomService := service.NewRoomService(queries, pool)
-	connectionService := service.NewConnectionService(queries)
-	playerService := service.NewPlayerService(queries)
-
-	rtManager, err := realtime.NewManager(cfg, connectionService, roomService, playerService)
-	if err != nil {
-		log.Error("FATAL: Failed to initialize realtime manager", "error", err)
-		os.Exit(1)
-	}
+	hub := realtime.NewHub(realtime.Options{
+		AllowedOrigins: cfg.AllowedOrigins,
+		SeatGrace:      60 * time.Second,
+		Logger:         log,
+	})
+	hubDone := make(chan struct{})
+	go func() {
+		hub.Run(ctx)
+		close(hubDone)
+	}()
 
 	router := gin.Default()
-	allowedOrigins := strings.Split(cfg.AllowedOrigins, ",")
-	corsConfig := cors.Config{
-		AllowOrigins:     allowedOrigins,
-		AllowMethods:     []string{"GET", "POST", "DELETE", "OPTIONS", "PATCH", "PUT"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Display-Name"},
-		AllowCredentials: true,
-	}
-	router.Use(cors.New(corsConfig))
-	router.Use(cors.New(corsConfig))
+	router.Use(cors.New(cors.Config{
+		AllowOrigins: cfg.AllowedOrigins,
+		AllowMethods: []string{"GET", "OPTIONS"},
+		AllowHeaders: []string{"Origin", "Content-Type", "Accept"},
+	}))
 
-	httpHandler := handlers.NewHTTPHandler(roomService, playerService, connectionService)
-	wsHandler := handlers.NewWebSocketHandler(rtManager)
+	httpHandler := handlers.NewHTTPHandler(hub)
+	wsHandler := handlers.NewWebSocketHandler(hub)
 
+	router.GET("/healthz", httpHandler.Health)
 	apiV1 := router.Group("/api/v1")
-	{
-		apiV1.POST("/rooms", httpHandler.CreateRoom)
-		apiV1.GET("/rooms/:roomId", httpHandler.GetRoom)
-		apiV1.GET("/rooms", httpHandler.ListPublicRooms)
-		apiV1.GET("/connections", httpHandler.ListActiveConnections)
-	}
-
+	apiV1.GET("/rooms", httpHandler.ListPublicRooms)
+	apiV1.GET("/rooms/:roomId", httpHandler.GetRoom)
 	router.GET("/ws", wsHandler.HandleConnection)
 
-	log.Info("Server starting on port", "port", cfg.ServerPort)
-	server := &http.Server{
-		Addr:    cfg.ServerPort,
-		Handler: router,
-	}
-	err = server.ListenAndServe()
-	if err != nil && err != http.ErrServerClosed {
-		log.Error("FATAL: Server failed to start", "error", err)
-		os.Exit(1)
-	}
+	server := &http.Server{Addr: cfg.ServerPort, Handler: router}
+	go func() {
+		log.Info("Server starting", "port", cfg.ServerPort)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("Server failed", "error", err)
+			stop()
+		}
+	}()
+
+	<-ctx.Done()
+	log.Info("Shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	server.Shutdown(shutdownCtx)
+	<-hubDone
 }

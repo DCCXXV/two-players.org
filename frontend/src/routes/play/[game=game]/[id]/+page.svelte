@@ -8,6 +8,6 @@
 	let gameConfig = $derived(getGameConfig(data.gameId));
 </script>
 
-{#key data.room?.id}
-	<GameRoom {gameConfig} room={data.room!} error={data.error ?? undefined} />
+{#key data.roomId}
+	<GameRoom {gameConfig} roomId={data.roomId} roomName={data.room?.name} />
 {/key}

@@ -9,13 +9,7 @@
 	import PageMeta from '$lib/components/ui/PageMeta.svelte';
 	import { GAME_CONFIGS } from '$lib/config/games';
 	import { initTheme } from '$lib/theme';
-	import {
-		connectWebSocket,
-		disconnectWebSocket,
-		displayName,
-		gameState,
-		updateDisplayName
-	} from '$lib/socketStore';
+	import { connect, displayName, setName } from '$lib/socketStore';
 
 	let showNameModal = $state(false);
 	let tempName = $state('');
@@ -30,8 +24,8 @@
 	}
 
 	function saveName() {
-		if (tempName.trim() && tempName !== $displayName) {
-			updateDisplayName(tempName.trim());
+		if (tempName.trim() && tempName.trim() !== $displayName) {
+			setName(tempName.trim());
 		}
 		closeNameModal();
 	}
@@ -46,23 +40,7 @@
 
 	onMount(() => {
 		initTheme();
-		console.log('Layout onMount: Attempting to call connectWebSocket...');
-		connectWebSocket();
-
-		const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-			if ($gameState && pageStore.url.pathname.includes('/play/tic-tac-toe/')) {
-				event.preventDefault();
-				event.returnValue = 'Are you sure you want to leave the room?';
-			}
-		};
-
-		window.addEventListener('beforeunload', handleBeforeUnload);
-
-		return () => {
-			console.log('Layout onDestroy: Calling disconnectWebSocket');
-			window.removeEventListener('beforeunload', handleBeforeUnload);
-			disconnectWebSocket();
-		};
+		connect();
 	});
 
 	let { children } = $props();

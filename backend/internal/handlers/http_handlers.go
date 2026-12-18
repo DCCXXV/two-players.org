@@ -1,188 +1,63 @@
 package handlers
 
 import (
-	"encoding/json"
-	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/DCCXXV/twoplayers/backend/internal/games"
-	appLogger "github.com/DCCXXV/twoplayers/backend/internal/logger"
-	"github.com/DCCXXV/twoplayers/backend/internal/service"
+	"github.com/DCCXXV/twoplayers/backend/internal/realtime"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
 type HTTPHandler struct {
-	roomService       service.RoomService
-	playerService     service.PlayerService
-	connectionService service.ConnectionService
-	logger            *slog.Logger
+	hub *realtime.Hub
 }
 
-func NewHTTPHandler(rs service.RoomService, ps service.PlayerService, cs service.ConnectionService) *HTTPHandler {
-	return &HTTPHandler{
-		roomService:       rs,
-		playerService:     ps,
-		connectionService: cs,
-		logger:            appLogger.Get(),
-	}
+func NewHTTPHandler(hub *realtime.Hub) *HTTPHandler {
+	return &HTTPHandler{hub: hub}
 }
 
-type CreateRoomRequest struct {
-	Name        string           `json:"name" binding:"required"`
-	GameType    string           `json:"game_type" binding:"required"`
-	IsPrivate   bool             `json:"is_private"`
-	GameOptions *json.RawMessage `json:"game_options,omitempty"`
-}
-
-func (h *HTTPHandler) CreateRoom(c *gin.Context) {
-	ctx := c.Request.Context()
-	var req CreateRoomRequest
-
-	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
-		h.logger.Warn("Bad request to create room", "error", err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body: " + err.Error()})
+func (h *HTTPHandler) Health(c *gin.Context) {
+	if _, err := h.hub.ListRooms(c.Request.Context(), "", 1); err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
 		return
 	}
-
-	if !games.Exists(req.GameType) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown game_type"})
-		return
-	}
-
-	displayName := c.GetHeader("X-Display-Name")
-	if displayName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing display name"})
-		return
-	}
-
-	_, err := h.connectionService.CreateConnection(ctx, service.CreateConnectionParams{DisplayName: displayName})
-	if err != nil {
-		if err == service.ErrDisplayNameTaken {
-			c.JSON(http.StatusConflict, gin.H{"error": "Display name already taken"})
-			return
-		}
-		h.logger.Error("Failed to create active connection for host", "display_name", displayName, "error", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to establish host connection"})
-		return
-	}
-
-	serviceParams := service.CreateRoomParams{
-		Name:            req.Name,
-		GameType:        req.GameType,
-		IsPrivate:       req.IsPrivate,
-		HostDisplayName: displayName,
-	}
-	if req.GameOptions != nil {
-		serviceParams.GameOptions = *req.GameOptions
-	}
-
-	createdRoom, err := h.roomService.CreateRoom(ctx, serviceParams)
-	if err != nil {
-		h.logger.Error("Failed to create room via service", "error", err)
-		if delConnErr := h.connectionService.DeleteConnection(ctx, displayName); delConnErr != nil {
-			h.logger.Error("Failed to rollback connection", "display_name", displayName, "error", delConnErr)
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create room"})
-		return
-	}
-
-	h.logger.Info("Room created successfully", "room_id", createdRoom.ID, "host", displayName)
-	c.JSON(http.StatusCreated, createdRoom)
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
 func (h *HTTPHandler) GetRoom(c *gin.Context) {
-	ctx := c.Request.Context()
-	roomIDStr := c.Param("roomId")
-
-	roomID, err := uuid.Parse(roomIDStr)
+	roomID, err := uuid.Parse(c.Param("roomId"))
 	if err != nil {
-		h.logger.Warn("Invalid room ID format in URL", "room_id", roomIDStr, "error", err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid room ID format"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Room not found"})
 		return
 	}
-
-	room, err := h.roomService.GetRoomByID(ctx, roomID)
+	room, found, err := h.hub.GetRoom(c.Request.Context(), roomID)
 	if err != nil {
-		if err == service.ErrRoomNotFound {
-			c.JSON(http.StatusNotFound, gin.H{"error": "Room not found"})
-		} else {
-			h.logger.Error("Failed to get room", "room_id", roomIDStr, "error", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve room"})
-		}
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Server busy"})
 		return
 	}
-
+	if !found {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Room not found"})
+		return
+	}
 	c.JSON(http.StatusOK, room)
 }
 
 func (h *HTTPHandler) ListPublicRooms(c *gin.Context) {
-	ctx := c.Request.Context()
-
 	gameType := c.Query("game_type")
 	if gameType != "" && !games.Exists(gameType) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown game_type"})
 		return
 	}
-
-	limit := int32(50)
-	offset := int32(0)
+	limit := 200
 	if l, err := strconv.Atoi(c.Query("limit")); err == nil {
-		limit = int32(min(max(l, 1), 200))
+		limit = min(max(l, 1), 500)
 	}
-	if o, err := strconv.Atoi(c.Query("offset")); err == nil {
-		offset = int32(max(o, 0))
-	}
-
-	rooms, err := h.roomService.ListPublicRoomsWithPlayers(ctx, gameType, limit, offset)
+	rooms, err := h.hub.ListRooms(c.Request.Context(), gameType, limit)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve rooms"})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Server busy"})
 		return
 	}
-
-	type RoomPreview struct {
-		ID          string  `json:"id"`
-		Name        string  `json:"name"`
-		GameType    string  `json:"game_type"`
-		IsPrivate   bool    `json:"is_private"`
-		CreatedAt   string  `json:"created_at"`
-		CreatedBy   *string `json:"created_by"`
-		OtherPlayer *string `json:"other_player"`
-	}
-
-	previews := make([]RoomPreview, 0, len(rooms))
-	for _, r := range rooms {
-		var createdBy *string
-		if r.CreatedBy.Valid {
-			createdBy = &r.CreatedBy.String
-		}
-		var otherPlayer *string
-		if r.OtherPlayer.Valid {
-			otherPlayer = &r.OtherPlayer.String
-		}
-		previews = append(previews, RoomPreview{
-			ID:          r.ID.String(),
-			Name:        r.Name,
-			GameType:    r.GameType,
-			IsPrivate:   r.IsPrivate,
-			CreatedAt:   r.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00"),
-			CreatedBy:   createdBy,
-			OtherPlayer: otherPlayer,
-		})
-	}
-
-	c.JSON(http.StatusOK, previews)
-}
-
-func (h *HTTPHandler) ListActiveConnections(c *gin.Context) {
-	ctx := c.Request.Context()
-
-	connections, err := h.connectionService.ListActiveConnections(ctx)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve active connections"})
-		return
-	}
-
-	c.JSON(http.StatusOK, connections)
+	c.JSON(http.StatusOK, rooms)
 }

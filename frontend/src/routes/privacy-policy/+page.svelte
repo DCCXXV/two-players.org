@@ -11,21 +11,19 @@
 			<ul class="list-disc space-y-2 pl-6 text-zinc-400">
 				<li>
 					<strong class="text-zinc-300">Display names:</strong> Automatically generated names (e.g.,
-					"Alice52891") assigned when you connect. You can change your display name, but it must be unique
-					among active players.
+					"Alice#5289") assigned when you first connect. You can change your display name at any time.
 				</li>
 				<li>
-					<strong class="text-zinc-300">Session data:</strong> Your connection status, current room,
-					and last activity timestamp stored temporarily in our PostgreSQL database.
+					<strong class="text-zinc-300">Session data:</strong> A random session key, your display name,
+					your current room and last activity time, kept only in the server's memory.
 				</li>
 				<li>
 					<strong class="text-zinc-300">Game room data:</strong> Room names you create, game type, and
 					privacy settings.
 				</li>
 				<li>
-					<strong class="text-zinc-300">Browser storage:</strong> Room information temporarily stored
-					in your browser's session storage (deleted when you close the tab), and sound preference in
-					local storage.
+					<strong class="text-zinc-300">Browser storage:</strong> Your random session key and display
+					name are kept in local storage so a reload keeps you in your game, plus your sound preference.
 				</li>
 			</ul>
 		</section>
@@ -94,13 +92,14 @@
 			<h2 class="mb-2 text-xl font-semibold text-zinc-300">Data Retention and Deletion</h2>
 			<p class="mb-3 text-zinc-400">All data is ephemeral and automatically deleted:</p>
 			<ul class="list-disc space-y-1 pl-6 text-zinc-400">
-				<li>Display names are deleted immediately when you disconnect</li>
-				<li>Game rooms are deleted when the host leaves or all players disconnect</li>
+				<li>A player who disconnects keeps their seat for one minute, then it is freed</li>
+				<li>Game rooms are deleted once both players have left</li>
 				<li>Chat messages are cleared from memory when the room closes</li>
-				<li>Stale connections are automatically cleaned up after 5 minutes of inactivity</li>
+				<li>Idle sessions are forgotten by the server after 24 hours</li>
+				<li>Everything is wiped whenever the server restarts</li>
 			</ul>
 			<p class="mt-3 text-zinc-400">
-				Browser session storage is automatically cleared when you close the browser tab.
+				You can clear the local storage for this site in your browser settings at any time.
 			</p>
 		</section>
 

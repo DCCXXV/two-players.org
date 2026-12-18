@@ -1,265 +1,345 @@
+import { browser } from '$app/environment';
 import type { BaseState } from '$lib/games/types';
-import { writable, type Writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 
-export interface GameState {
-	game: BaseState & Record<string, unknown>;
-	players: string[];
-	playerCount: number;
-	maxPlayers: number;
-	spectatorCount: number;
-	spectators: string[];
-	canStart: boolean;
-	rematchCount: number;
+export type ConnectionStatus = 'connecting' | 'online' | 'offline';
+
+export interface Me {
+	id: string;
+	name: string;
 }
 
-interface ConnectionReadyPayload {
-	displayName: string;
+export interface RoomSummary {
+	id: string;
+	name: string;
+	game_type: string;
+	created_at: string;
+	players: number;
 }
 
-interface GameStateUpdatePayload extends GameState {}
-
-interface JoinSuccessPayload {
-	message?: string;
+export interface PlayerView {
+	id: string;
+	name: string;
+	online: boolean;
 }
 
-interface RoomClosedPayload {
-	message: string;
-	gameType?: string;
-}
-
-interface LeftRoomPayload {
-	message: string;
+export interface RoomState {
+	roomId: string;
+	name: string;
 	gameType: string;
-}
-
-interface PlayerLeftPayload {
-	message: string;
-	playerName: string;
-}
-
-interface ErrorPayload {
-	message: string;
+	players: [PlayerView | null, PlayerView | null];
+	spectators: string[];
+	side: 0 | 1 | null;
+	game: BaseState & Record<string, unknown>;
+	rematch: [boolean, boolean];
 }
 
 export interface ChatMessage {
-	displayName: string;
+	from: string;
+	name: string;
+	text: string;
+	at: string;
+}
+
+export type RoomStatus = 'joining' | 'ready' | 'not_found' | 'closed' | 'left';
+
+export interface RoomView {
+	roomId: string;
+	status: RoomStatus;
+	state: RoomState | null;
+	chat: ChatMessage[];
+	notice: string | null;
+}
+
+interface RoomNotice {
+	roomId: string;
 	message: string;
-	timestamp: string;
+	code?: string;
 }
 
-interface ChatMessagePayload extends ChatMessage {}
-
-interface RoomListUpdatePayload {
-	game_type: string;
-	rooms: any[];
-}
-
-export type WebSocketMessage =
-	| { type: 'connection_ready'; payload: ConnectionReadyPayload }
-	| { type: 'game_state_update'; payload: GameStateUpdatePayload }
-	| { type: 'join_success'; payload?: JoinSuccessPayload }
-	| { type: 'room_closed'; payload: RoomClosedPayload }
-	| { type: 'left_room'; payload: LeftRoomPayload }
-	| { type: 'player_left'; payload: PlayerLeftPayload }
-	| { type: 'room_list_update'; payload: RoomListUpdatePayload }
-	| { type: 'error'; payload: ErrorPayload }
-	| { type: 'chat_message'; payload: ChatMessagePayload }
-	| { type: string; payload?: any };
+type ServerMessage =
+	| { type: 'welcome'; payload: { token: string; id: string; name: string } }
+	| { type: 'rooms'; payload: { rooms: RoomSummary[] | null } }
+	| { type: 'room_created'; payload: { roomId: string; gameType: string } }
+	| { type: 'room_state'; payload: RoomState }
+	| { type: 'chat_history'; payload: { roomId: string; messages: ChatMessage[] | null } }
+	| { type: 'chat'; payload: { roomId: string; message: ChatMessage } }
+	| { type: 'room_notice' | 'room_error' | 'room_closed'; payload: RoomNotice }
+	| { type: 'left_room'; payload: { roomId: string } }
+	| { type: 'error'; payload: { message: string } }
+	| { type: 'pong'; payload?: undefined };
 
 const httpBackendUrl: string = import.meta.env.VITE_SOCKET_URL || 'http://localhost:8080';
-const wsBackendUrl = httpBackendUrl.replace(/^http/, 'ws');
+const wsUrl = httpBackendUrl.replace(/^http/, 'ws') + '/ws';
+const STORAGE_KEY = 'tp_session';
+const HEARTBEAT_MS = 20000;
+const STALE_MS = 45000;
+const CREATE_TIMEOUT_MS = 10000;
 
-export const socket: Writable<WebSocket | null> = writable(null);
-export const isConnected: Writable<boolean> = writable(false);
-export const displayName: Writable<string> = writable('');
-export const gameState: Writable<GameState | null> = writable(null);
-export const players: Writable<string[]> = writable([]);
-export const errorMessage: Writable<string | null> = writable(null);
-export const roomClosedMessage: Writable<string | null> = writable(null);
-export const leftRoomData: Writable<{ message: string; gameType: string } | null> = writable(null);
-export const playerLeftMessage: Writable<string | null> = writable(null);
-export const chatMessages: Writable<ChatMessage[]> = writable([]);
-export const roomListUpdates: Writable<RoomListUpdatePayload | null> = writable(null);
+export const status = writable<ConnectionStatus>('connecting');
+export const me = writable<Me | null>(null);
+export const displayName = derived(me, ($me) => $me?.name ?? '');
+export const roomList = writable<RoomSummary[] | null>(null);
+export const room = writable<RoomView | null>(null);
+export const lastError = writable<string | null>(null);
 
-let socketInstance: WebSocket | null = null;
-let reconnectAttempts = 0;
-const maxReconnectAttempts = 5;
-const reconnectInterval = 3000;
-export function connectWebSocket(): void {
-	if (socketInstance && socketInstance.readyState < 2) {
-		console.log('WebSocket already connected or connecting.');
+let ws: WebSocket | null = null;
+let started = false;
+let attempt = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let lastMessageAt = 0;
+let desiredRoom: string | null = null;
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingCreate: {
+	resolve: (value: { roomId: string; gameType: string }) => void;
+	reject: (reason: Error) => void;
+	timer: ReturnType<typeof setTimeout>;
+} | null = null;
+
+function loadSession(): { token?: string; name?: string } {
+	try {
+		return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+	} catch {
+		return {};
+	}
+}
+
+function saveSession(token: string, name: string) {
+	try {
+		localStorage.setItem(STORAGE_KEY, JSON.stringify({ token, name }));
+	} catch {
 		return;
 	}
-	console.log(`Attempting to connect WebSocket to: ${wsBackendUrl}/ws`);
+}
 
-	socketInstance = new WebSocket(`${wsBackendUrl}/ws`);
+function send(type: string, payload?: unknown): boolean {
+	if (!ws || ws.readyState !== WebSocket.OPEN || get(status) !== 'online') return false;
+	ws.send(JSON.stringify({ type, payload }));
+	return true;
+}
 
-	socket.set(socketInstance);
-	isConnected.set(false);
+function scheduleReconnect() {
+	if (reconnectTimer) return;
+	const delay = Math.min(10000, 500 * 2 ** attempt) + Math.random() * 500;
+	attempt++;
+	reconnectTimer = setTimeout(() => {
+		reconnectTimer = null;
+		open();
+	}, delay);
+}
 
-	socketInstance.onopen = (event) => {
-		console.log('WebSocket connected:', event);
-		isConnected.set(true);
-		reconnectAttempts = 0;
-	};
+function reconnectNow() {
+	if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+	if (reconnectTimer) {
+		clearTimeout(reconnectTimer);
+		reconnectTimer = null;
+	}
+	attempt = 0;
+	open();
+}
 
-	socketInstance.onclose = (event) => {
-		console.log('WebSocket disconnected:', event.code, event.reason);
-		isConnected.set(false);
-		displayName.set('');
-		socket.set(null);
-		socketInstance = null;
+function stopHeartbeat() {
+	if (heartbeatTimer) clearInterval(heartbeatTimer);
+	heartbeatTimer = null;
+}
 
-		if (reconnectAttempts < maxReconnectAttempts) {
-			reconnectAttempts++;
-			console.log(
-				`WebSocket closed. Attempting reconnect ${reconnectAttempts}/${maxReconnectAttempts} in ${
-					reconnectInterval / 1000
-				}s...`
-			);
-			setTimeout(connectWebSocket, reconnectInterval);
-		} else {
-			console.error('WebSocket reconnection attempts exhausted.');
+function startHeartbeat(socket: WebSocket) {
+	stopHeartbeat();
+	heartbeatTimer = setInterval(() => {
+		if (ws !== socket) return;
+		if (Date.now() - lastMessageAt > STALE_MS) {
+			socket.close();
+			return;
 		}
+		if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
+	}, HEARTBEAT_MS);
+}
+
+function open() {
+	if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+	status.set('connecting');
+	let socket: WebSocket;
+	try {
+		socket = new WebSocket(wsUrl);
+	} catch {
+		status.set('offline');
+		scheduleReconnect();
+		return;
+	}
+	ws = socket;
+
+	socket.onopen = () => {
+		if (ws !== socket) return;
+		lastMessageAt = Date.now();
+		const session = loadSession();
+		socket.send(JSON.stringify({ type: 'hello', payload: session }));
+		startHeartbeat(socket);
 	};
 
-	socketInstance.onerror = (event) => {
-		console.error('WebSocket error:', event);
-	};
-
-	socketInstance.onmessage = (event) => {
-		console.log('WebSocket RAW message received:', event.data);
+	socket.onmessage = (event) => {
+		if (ws !== socket) return;
+		lastMessageAt = Date.now();
+		let message: ServerMessage;
 		try {
-			const message: WebSocketMessage = JSON.parse(event.data);
-			console.log('Parsed message - Type:', message.type, 'Payload:', message.payload);
+			message = JSON.parse(event.data);
+		} catch {
+			return;
+		}
+		handle(message);
+	};
 
-			switch (message.type) {
-				case 'connection_ready':
-					if (
-						message.payload &&
-						typeof message.payload === 'object' &&
-						'displayName' in message.payload
-					) {
-						const name = message.payload.displayName as string;
-						console.log('Received connection_ready, displayName:', name);
-						displayName.set(name);
-					} else {
-						console.warn('Received connection_ready with invalid payload:', message.payload);
-					}
-					break;
+	socket.onclose = () => {
+		if (ws !== socket) return;
+		ws = null;
+		stopHeartbeat();
+		status.set('offline');
+		scheduleReconnect();
+	};
 
-				case 'game_state_update':
-					console.log('Game state update received:', message.payload);
-					gameState.set(message.payload);
-					if (message.payload && Array.isArray(message.payload.players)) {
-						console.log('Updating players:', message.payload.players);
-						players.set(message.payload.players);
-					}
-					break;
+	socket.onerror = () => {
+		socket.close();
+	};
+}
 
-				case 'join_success':
-					console.log('Successfully joined room:', message.payload);
-					chatMessages.set([]);
-					break;
+function updateRoom(roomId: string, change: (view: RoomView) => RoomView) {
+	room.update((view) => (view && view.roomId === roomId ? change(view) : view));
+}
 
-				case 'room_closed':
-					console.log('Room closed by host:', message.payload);
-					roomClosedMessage.set(message.payload.message || 'The host has left the room.');
-					gameState.set(null);
-					players.set([]);
-					chatMessages.set([]);
-					break;
-
-				case 'left_room':
-					console.log('Left room:', message.payload);
-					leftRoomData.set({
-						message: message.payload.message,
-						gameType: message.payload.gameType
-					});
-					gameState.set(null);
-					players.set([]);
-					chatMessages.set([]);
-					break;
-
-				case 'player_left':
-					console.log('Player left:', message.payload);
-					playerLeftMessage.set(message.payload.message);
-					break;
-
-				case 'error':
-					console.log('Error received:', message.payload);
-					errorMessage.set(message.payload.message);
-					break;
-
-				case 'chat_message':
-					console.log('Chat message received:', message.payload);
-					chatMessages.update((messages) => [...messages, message.payload]);
-					break;
-
-				case 'room_list_update':
-					console.log('Room list update received:', message.payload);
-					roomListUpdates.set(message.payload);
-					break;
-
-				default:
-					console.warn('Unknown message type:', message.type, 'Full message:', message);
+function handle(message: ServerMessage) {
+	switch (message.type) {
+		case 'welcome':
+			attempt = 0;
+			saveSession(message.payload.token, message.payload.name);
+			me.set({ id: message.payload.id, name: message.payload.name });
+			if (get(status) !== 'online') {
+				status.set('online');
+				if (desiredRoom) send('join_room', { roomId: desiredRoom });
 			}
-		} catch (e) {
-			console.error('Failed to parse WebSocket message:', e, event.data);
-		}
-	};
-}
-export function disconnectWebSocket(): void {
-	if (socketInstance) {
-		reconnectAttempts = maxReconnectAttempts;
-		socketInstance.close();
-	}
-}
-export function sendWebSocketMessage(message: WebSocketMessage): void {
-	if (socketInstance && socketInstance.readyState === WebSocket.OPEN) {
-		try {
-			const jsonString = JSON.stringify(message);
-			socketInstance.send(jsonString);
-			console.log('WebSocket message sent:', jsonString);
-		} catch (e) {
-			console.error('Failed to stringify or send WebSocket message:', e, message);
-		}
-	} else {
-		console.error('WebSocket not connected, cannot send message:', message.type);
+			break;
+		case 'rooms':
+			roomList.set(message.payload.rooms ?? []);
+			break;
+		case 'room_created':
+			if (pendingCreate) {
+				clearTimeout(pendingCreate.timer);
+				pendingCreate.resolve(message.payload);
+				pendingCreate = null;
+			}
+			break;
+		case 'room_state':
+			updateRoom(message.payload.roomId, (view) => ({
+				...view,
+				status: 'ready',
+				state: message.payload
+			}));
+			break;
+		case 'chat_history':
+			updateRoom(message.payload.roomId, (view) => ({
+				...view,
+				chat: message.payload.messages ?? []
+			}));
+			break;
+		case 'chat':
+			updateRoom(message.payload.roomId, (view) => ({
+				...view,
+				chat: [...view.chat, message.payload.message]
+			}));
+			break;
+		case 'room_notice':
+			updateRoom(message.payload.roomId, (view) => ({ ...view, notice: message.payload.message }));
+			if (noticeTimer) clearTimeout(noticeTimer);
+			noticeTimer = setTimeout(() => {
+				updateRoom(message.payload.roomId, (view) => ({ ...view, notice: null }));
+			}, 6000);
+			break;
+		case 'room_error':
+			if (desiredRoom === message.payload.roomId) desiredRoom = null;
+			updateRoom(message.payload.roomId, (view) => ({ ...view, status: 'not_found', state: null }));
+			break;
+		case 'room_closed':
+			if (desiredRoom === message.payload.roomId) desiredRoom = null;
+			updateRoom(message.payload.roomId, (view) => ({ ...view, status: 'closed', state: null }));
+			break;
+		case 'left_room':
+			if (desiredRoom === message.payload.roomId) desiredRoom = null;
+			updateRoom(message.payload.roomId, (view) => ({ ...view, status: 'left' }));
+			break;
+		case 'error':
+			if (pendingCreate) {
+				clearTimeout(pendingCreate.timer);
+				pendingCreate.reject(new Error(message.payload.message));
+				pendingCreate = null;
+			}
+			lastError.set(message.payload.message);
+			break;
 	}
 }
 
-export function updateDisplayName(newName: string): void {
-	if (socketInstance && socketInstance.readyState === WebSocket.OPEN) {
-		try {
-			const message = {
-				type: 'update_display_name',
-				payload: { displayName: newName }
-			};
-			const jsonString = JSON.stringify(message);
-			socketInstance.send(jsonString);
-			console.log('Display name update sent:', jsonString);
-		} catch (e) {
-			console.error('Failed to send display name update:', e);
-		}
-	} else {
-		console.error('WebSocket not connected, cannot update display name');
+export function connect() {
+	if (!browser || started) return;
+	started = true;
+	window.addEventListener('online', reconnectNow);
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState !== 'visible') return;
+		if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
+		else reconnectNow();
+	});
+	open();
+}
+
+export function enterRoom(roomId: string) {
+	desiredRoom = roomId;
+	room.set({ roomId, status: 'joining', state: null, chat: [], notice: null });
+	send('join_room', { roomId });
+}
+
+export function exitRoom(roomId: string) {
+	if (desiredRoom === roomId) {
+		desiredRoom = null;
+		send('unwatch_room', { roomId });
+	}
+	if (get(room)?.roomId === roomId) room.set(null);
+}
+
+export function leaveRoom(roomId: string) {
+	if (!send('leave_room', { roomId })) {
+		desiredRoom = null;
+		updateRoom(roomId, (view) => ({ ...view, status: 'left' }));
 	}
 }
 
-export function leaveRoom(): void {
-	if (socketInstance && socketInstance.readyState === WebSocket.OPEN) {
-		try {
-			const message = {
-				type: 'leave_room'
-			};
-			const jsonString = JSON.stringify(message);
-			socketInstance.send(jsonString);
-			console.log('Leave room message sent:', jsonString);
-		} catch (e) {
-			console.error('Failed to send leave room message:', e);
+export function sendMove(roomId: string, move: unknown) {
+	send('move', { roomId, move });
+}
+
+export function requestRematch(roomId: string) {
+	send('rematch', { roomId });
+}
+
+export function sendChat(roomId: string, text: string) {
+	return send('chat', { roomId, text });
+}
+
+export function setName(name: string) {
+	send('set_name', { name });
+}
+
+export function createRoom(options: {
+	name: string;
+	gameType: string;
+	private: boolean;
+}): Promise<{ roomId: string; gameType: string }> {
+	if (pendingCreate) return Promise.reject(new Error('Already creating a room.'));
+	return new Promise((resolve, reject) => {
+		if (!send('create_room', options)) {
+			reject(new Error('Not connected. Try again in a moment.'));
+			return;
 		}
-	} else {
-		console.error('WebSocket not connected, cannot leave room');
-	}
+		const timer = setTimeout(() => {
+			pendingCreate = null;
+			reject(new Error('The server took too long to answer.'));
+		}, CREATE_TIMEOUT_MS);
+		pendingCreate = { resolve, reject, timer };
+	});
 }

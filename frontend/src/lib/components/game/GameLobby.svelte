@@ -10,7 +10,7 @@
 	import SoloGame from '$lib/components/game/SoloGame.svelte';
 	import { getGameModule } from '$lib/games';
 	import { page } from '$app/state';
-	import { displayName } from '$lib/socketStore';
+	import { createRoom, displayName } from '$lib/socketStore';
 
 	interface Props {
 		gameConfig: GameConfig;
@@ -33,30 +33,14 @@
 		isCreatingRoom = true;
 
 		try {
-			const response = await fetch(import.meta.env.VITE_SOCKET_URL + '/api/v1/rooms', {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-Display-Name': $displayName
-				},
-				body: JSON.stringify({
-					name: options.Name,
-					game_type: gameConfig.id,
-					is_private: options.IsPrivate
-				})
+			const created = await createRoom({
+				name: options.Name,
+				gameType: gameConfig.id,
+				private: options.IsPrivate
 			});
-
-			if (!response.ok) {
-				const errorData = await response.json().catch(() => ({ message: 'Failed to create room' }));
-				throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
-			}
-
-			const newRoom = await response.json();
-			sessionStorage.setItem(`room_${newRoom.id}`, JSON.stringify(newRoom));
-			goto(`/play/${gameConfig.path}/${newRoom.id}`);
+			await goto(`/play/${gameConfig.path}/${created.roomId}`);
 		} catch (error) {
-			console.error('Error creating room:', error);
-			alert(`Error creating room: ${error instanceof Error ? error.message : 'Unknown error'}`);
+			alert(`Could not create the room. ${error instanceof Error ? error.message : ''}`);
 		} finally {
 			isCreatingRoom = false;
 		}

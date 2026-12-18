@@ -1,275 +1,410 @@
 package realtime
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
-	"sync"
 	"time"
 
-	"github.com/DCCXXV/twoplayers/backend/internal/service"
+	"github.com/DCCXXV/twoplayers/backend/internal/games"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type seat struct {
+	session *Session
+	timer   *time.Timer
+}
+
 type Room struct {
-	ID              uuid.UUID
-	GameType        string
-	HostName        string
-	Game            GameInstance
-	manager         *Manager
-	mu              sync.RWMutex
-	Clients         map[uuid.UUID]*Client
-	MaxPlayers      int
-	rematchRequests map[uuid.UUID]bool
+	id        uuid.UUID
+	name      string
+	gameType  string
+	private   bool
+	createdAt time.Time
+	game      games.Game
+	seats     [2]*seat
+	viewers   map[*Conn]struct{}
+	rematch   [2]bool
+	chat      []chatEntry
 }
 
-func (r *Room) getPlayersInternal() []*Client {
-	var player0, player1 *Client
-	for _, client := range r.Clients {
-		if client.role == "player_0" {
-			player0 = client
-		} else if client.role == "player_1" {
-			player1 = client
+func (r *Room) sideOf(s *Session) int {
+	for i, st := range r.seats {
+		if st != nil && st.session == s {
+			return i
 		}
 	}
-
-	var players []*Client
-	if player0 != nil {
-		players = append(players, player0)
-	}
-	if player1 != nil {
-		players = append(players, player1)
-	}
-	return players
+	return -1
 }
 
-func (r *Room) getSpectatorsInternal() []*Client {
-	var spectators []*Client
-	for _, client := range r.Clients {
-		if client.role == "spectator" {
-			spectators = append(spectators, client)
+func (r *Room) hasViewer(s *Session) bool {
+	for c := range r.viewers {
+		if c.session == s {
+			return true
 		}
 	}
-	return spectators
+	return false
 }
 
-func (r *Room) getPlayerCountInternal() int {
-	return len(r.getPlayersInternal())
+func (r *Room) seatCount() int {
+	n := 0
+	for _, st := range r.seats {
+		if st != nil {
+			n++
+		}
+	}
+	return n
 }
 
-func (r *Room) getSpectatorCountInternal() int {
-	return len(r.getSpectatorsInternal())
+func (r *Room) summary() RoomSummary {
+	return RoomSummary{
+		ID:        r.id.String(),
+		Name:      r.name,
+		GameType:  r.gameType,
+		CreatedAt: r.createdAt,
+		Players:   r.seatCount(),
+	}
 }
 
-func (r *Room) GetPlayers() []*Client {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.getPlayersInternal()
+func (h *Hub) roomFor(c *Conn, roomID string) *Room {
+	if c.room == nil || c.room.id.String() != roomID {
+		h.sendError(c, "You are not in this room.")
+		return nil
+	}
+	return c.room
 }
 
-func (r *Room) GetSpectators() []*Client {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.getSpectatorsInternal()
-}
-
-func (r *Room) GetPlayerCount() int {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.getPlayerCountInternal()
-}
-
-func (r *Room) GetSpectatorCount() int {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.getSpectatorCountInternal()
-}
-
-func (r *Room) addClient(client *Client) {
-	r.mu.Lock()
-
-	if _, ok := r.Clients[client.id]; ok {
-		r.mu.Unlock()
+func (h *Hub) handleCreateRoom(c *Conn, raw json.RawMessage) {
+	var req createRoomPayload
+	if err := json.Unmarshal(raw, &req); err != nil {
+		h.sendError(c, "Invalid room request.")
 		return
 	}
+	game, err := games.NewGame(req.GameType)
+	if err != nil {
+		h.sendError(c, "Unknown game.")
+		return
+	}
+	name := cleanText(req.Name, maxRoomNameLength)
+	if name == "" {
+		name = c.session.name + "'s room"
+	}
+	room := &Room{
+		id:        uuid.New(),
+		name:      name,
+		gameType:  req.GameType,
+		private:   req.Private,
+		createdAt: time.Now().UTC(),
+		game:      game,
+		viewers:   make(map[*Conn]struct{}),
+	}
+	room.seats[0] = &seat{session: c.session}
+	h.rooms[room.id] = room
+	h.armGrace(room, room.seats[0])
+	h.markListDirty()
+	h.logger.Info("Room created", "room_id", room.id, "game_type", room.gameType)
+	h.send(c, "room_created", map[string]string{"roomId": room.id.String(), "gameType": room.gameType})
+}
 
-	playerCount := r.getPlayerCountInternal()
-
-	var playerOrder int16
-	isPlayer := false
-	if playerCount == 0 {
-		client.role = "player_0"
-		playerOrder = 0
-		isPlayer = true
-	} else if playerCount == 1 {
-		client.role = "player_1"
-		playerOrder = 1
-		isPlayer = true
-	} else {
-		client.role = "spectator"
+func (h *Hub) handleJoinRoom(c *Conn, raw json.RawMessage) {
+	var req roomRef
+	if err := json.Unmarshal(raw, &req); err != nil {
+		h.sendError(c, "Invalid room.")
+		return
+	}
+	id, err := uuid.Parse(req.RoomID)
+	room, ok := h.rooms[id]
+	if err != nil || !ok {
+		if c.room != nil {
+			h.detach(c)
+		}
+		h.send(c, "room_error", roomNotice{RoomID: req.RoomID, Code: "not_found", Message: "This room does not exist anymore."})
+		return
+	}
+	if c.room != room {
+		if c.room != nil {
+			h.detach(c)
+		}
+		room.viewers[c] = struct{}{}
+		c.room = room
 	}
 
-	if isPlayer {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		params := service.CreatePlayerParams{
-			RoomID:            pgtype.UUID{Bytes: r.ID, Valid: true},
-			PlayerDisplayName: client.displayName,
-			PlayerOrder:       playerOrder,
-		}
-		_, err := r.manager.playerService.CreatePlayer(ctx, params)
-		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				r.manager.logger.Debug("Player already exists in room", "display_name", client.displayName, "room_id", r.ID)
-			} else {
-				r.manager.logger.Error("Failed to create player in DB", "display_name", client.displayName, "room_id", r.ID, "error", err)
-				client.sendError("Failed to join room: could not save player data.")
-				r.mu.Unlock()
-				return
+	s := c.session
+	seatsChanged := false
+	if side := room.sideOf(s); side >= 0 {
+		h.disarmGrace(room.seats[side])
+	} else {
+		for i, st := range room.seats {
+			if st == nil {
+				room.seats[i] = &seat{session: s}
+				seatsChanged = true
+				break
 			}
 		}
 	}
 
-	client.joinedAt = time.Now()
-	client.currentRoom = r
-	r.Clients[client.id] = client
+	h.send(c, "chat_history", map[string]any{"roomId": room.id.String(), "messages": room.chat})
+	h.broadcastState(room)
+	if seatsChanged {
+		h.markListDirty()
+	}
+}
 
-	client.sendMessage("join_success", map[string]any{
-		"roomId": r.ID.String(),
-		"role":   client.role,
+func (h *Hub) handleUnwatchRoom(c *Conn, raw json.RawMessage) {
+	var req roomRef
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return
+	}
+	if c.room != nil && c.room.id.String() == req.RoomID {
+		h.detach(c)
+	}
+}
+
+func (h *Hub) handleLeaveRoom(c *Conn, raw json.RawMessage) {
+	var req roomRef
+	if err := json.Unmarshal(raw, &req); err != nil {
+		h.sendError(c, "Invalid room.")
+		return
+	}
+	id, err := uuid.Parse(req.RoomID)
+	room, ok := h.rooms[id]
+	if err != nil || !ok {
+		h.send(c, "left_room", map[string]string{"roomId": req.RoomID})
+		return
+	}
+	if c.room == room {
+		h.detach(c)
+	}
+	if side := room.sideOf(c.session); side >= 0 {
+		h.vacate(room, side, c.session.name+" left the room.")
+	}
+	h.send(c, "left_room", map[string]string{"roomId": req.RoomID})
+}
+
+func (h *Hub) handleMove(c *Conn, raw json.RawMessage) {
+	var req movePayload
+	if err := json.Unmarshal(raw, &req); err != nil {
+		h.sendError(c, "Invalid move.")
+		return
+	}
+	room := h.roomFor(c, req.RoomID)
+	if room == nil {
+		return
+	}
+	side := room.sideOf(c.session)
+	if side < 0 {
+		h.sendError(c, "Spectators cannot make moves.")
+		return
+	}
+	if room.seatCount() < 2 {
+		h.sendError(c, "Waiting for another player to join.")
+		return
+	}
+	if err := room.game.HandleMove(side, req.Move); err != nil {
+		h.sendError(c, err.Error())
+		h.sendState(room, c)
+		return
+	}
+	h.broadcastState(room)
+}
+
+func (h *Hub) handleRematch(c *Conn, raw json.RawMessage) {
+	var req roomRef
+	if err := json.Unmarshal(raw, &req); err != nil {
+		h.sendError(c, "Invalid room.")
+		return
+	}
+	room := h.roomFor(c, req.RoomID)
+	if room == nil {
+		return
+	}
+	side := room.sideOf(c.session)
+	if side < 0 || !room.game.IsGameOver() {
+		return
+	}
+	room.rematch[side] = true
+	if room.rematch[0] && room.rematch[1] && room.seatCount() == 2 {
+		room.game.Reset()
+		room.seats[0], room.seats[1] = room.seats[1], room.seats[0]
+		room.rematch = [2]bool{}
+	}
+	h.broadcastState(room)
+}
+
+func (h *Hub) handleChat(c *Conn, raw json.RawMessage) {
+	var req chatPayload
+	if err := json.Unmarshal(raw, &req); err != nil {
+		h.sendError(c, "Invalid chat message.")
+		return
+	}
+	room := h.roomFor(c, req.RoomID)
+	if room == nil {
+		return
+	}
+	text := cleanText(req.Text, MaxMessageLength+1)
+	if text == "" {
+		return
+	}
+	filtered, problem := h.moderator.ValidateMessage(c.session.token, text)
+	if problem != "" {
+		h.sendError(c, problem)
+		return
+	}
+	entry := chatEntry{From: c.session.id, Name: c.session.name, Text: filtered, At: time.Now().UTC()}
+	room.chat = append(room.chat, entry)
+	if len(room.chat) > chatHistoryLimit {
+		room.chat = room.chat[len(room.chat)-chatHistoryLimit:]
+	}
+	data := encode("chat", map[string]any{"roomId": room.id.String(), "message": entry})
+	for v := range room.viewers {
+		h.sendRaw(v, data)
+	}
+}
+
+func (h *Hub) detach(c *Conn) {
+	room := c.room
+	if room == nil {
+		return
+	}
+	delete(room.viewers, c)
+	c.room = nil
+	if side := room.sideOf(c.session); side >= 0 && !room.hasViewer(c.session) {
+		h.armGrace(room, room.seats[side])
+	}
+	if _, alive := h.rooms[room.id]; alive {
+		h.broadcastState(room)
+	}
+}
+
+func (h *Hub) armGrace(room *Room, st *seat) {
+	if st.timer != nil {
+		return
+	}
+	st.timer = time.AfterFunc(h.grace, func() {
+		h.post(func() { h.expireSeat(room, st) })
 	})
-
-	r.mu.Unlock()
-
-	r.broadcastRoomState()
 }
 
-func (r *Room) removeClient(client *Client) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	if _, ok := r.Clients[client.id]; !ok {
-		return false
-	}
-
-	isHost := client.displayName == r.HostName
-	leavingPlayerName := client.displayName
-	wasPlayer := client.role == "player_0" || client.role == "player_1"
-
-	delete(r.Clients, client.id)
-	client.currentRoom = nil
-
-	// Delete player from database if they were a player (not spectator)
-	if wasPlayer {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		err := r.manager.playerService.DeletePlayerByRoomAndName(ctx, pgtype.UUID{Bytes: r.ID, Valid: true}, leavingPlayerName)
-		if err != nil {
-			r.manager.logger.Error("Failed to delete player from DB", "display_name", leavingPlayerName, "room_id", r.ID, "error", err)
-		}
-	}
-
-	if isHost {
-		// Host left - notify all remaining clients and close the room
-		for _, otherClient := range r.Clients {
-			otherClient.sendMessage("room_closed", map[string]string{
-				"message":  "The host has left the room.",
-				"gameType": r.GameType,
-			})
-			otherClient.currentRoom = nil
-		}
-
-		r.Clients = make(map[uuid.UUID]*Client)
-
-		// Delete all remaining players from database
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		err := r.manager.playerService.DeletePlayersByRoomID(ctx, pgtype.UUID{Bytes: r.ID, Valid: true})
-		if err != nil {
-			r.manager.logger.Error("Failed to delete all players from DB", "room_id", r.ID, "error", err)
-		}
-
-		return true
-
-	} else if len(r.Clients) == 0 {
-		return true
-	} else {
-		// Non-host player left - notify remaining clients
-		for _, otherClient := range r.Clients {
-			otherClient.sendMessage("player_left", map[string]string{
-				"message":    leavingPlayerName + " has left the room.",
-				"playerName": leavingPlayerName,
-			})
-		}
-		go r.broadcastRoomState()
-		return false
+func (h *Hub) disarmGrace(st *seat) {
+	if st.timer != nil {
+		st.timer.Stop()
+		st.timer = nil
 	}
 }
 
-func (r *Room) broadcastRoomState() {
-	r.mu.RLock()
-	players := r.getPlayersInternal()
-	spectators := r.getSpectatorsInternal()
-
-	playerNames := make([]string, len(players))
-	for i, p := range players {
-		playerNames[i] = p.displayName
-	}
-
-	spectatorNames := make([]string, len(spectators))
-	for i, s := range spectators {
-		spectatorNames[i] = s.displayName
-	}
-
-	gameState, err := json.Marshal(r.Game.GetGameState())
-	rematchCount := len(r.rematchRequests)
-	r.mu.RUnlock()
-
-	if err != nil {
-		r.manager.logger.Error("Failed to marshal game state", "room_id", r.ID, "error", err)
+func (h *Hub) expireSeat(room *Room, st *seat) {
+	if h.rooms[room.id] != room {
 		return
 	}
-
-	roomState := map[string]any{
-		"roomId":         r.ID.String(),
-		"gameType":       r.GameType,
-		"players":        playerNames,
-		"spectators":     spectatorNames,
-		"playerCount":    len(players),
-		"spectatorCount": len(spectators),
-		"maxPlayers":     r.MaxPlayers,
-		"canStart":       len(players) == r.MaxPlayers,
-		"game":           json.RawMessage(gameState),
-		"rematchCount":   rematchCount,
-	}
-
-	r.broadcastMessage("game_state_update", roomState)
-}
-
-func (r *Room) broadcastMessage(msgType string, payload any) {
-	message, err := createWebSocketMessage(msgType, payload)
-	if err != nil {
-		r.manager.logger.Error("Failed to create message", "type", msgType, "room_id", r.ID, "error", err)
-		return
-	}
-
-	r.mu.RLock()
-	clientsCopy := make([]*Client, 0, len(r.Clients))
-	for _, client := range r.Clients {
-		clientsCopy = append(clientsCopy, client)
-	}
-	r.mu.RUnlock()
-
-	for _, client := range clientsCopy {
-		select {
-		case client.send <- message:
-		default:
-			r.manager.logger.Warn("Client send channel full in broadcast", "display_name", client.displayName, "room_id", r.ID, "message_type", msgType)
+	for i, current := range room.seats {
+		if current == st {
+			st.timer = nil
+			if room.hasViewer(st.session) {
+				return
+			}
+			h.vacate(room, i, st.session.name+" disconnected.")
+			return
 		}
 	}
+}
+
+func (h *Hub) vacate(room *Room, side int, message string) {
+	st := room.seats[side]
+	if st == nil {
+		return
+	}
+	h.disarmGrace(st)
+	room.seats[side] = nil
+	room.game.Reset()
+	room.rematch = [2]bool{}
+	h.markListDirty()
+
+	if room.seatCount() == 0 {
+		h.closeRoom(room)
+		return
+	}
+	notice := encode("room_notice", roomNotice{RoomID: room.id.String(), Message: message})
+	for v := range room.viewers {
+		h.sendRaw(v, notice)
+	}
+	h.broadcastState(room)
+}
+
+func (h *Hub) closeRoom(room *Room) {
+	for _, st := range room.seats {
+		if st != nil {
+			h.disarmGrace(st)
+		}
+	}
+	delete(h.rooms, room.id)
+	notice := encode("room_closed", roomNotice{RoomID: room.id.String(), Message: "Everyone left, so the room was closed."})
+	for v := range room.viewers {
+		v.room = nil
+		h.sendRaw(v, notice)
+	}
+	room.viewers = map[*Conn]struct{}{}
+	h.markListDirty()
+	h.logger.Info("Room closed", "room_id", room.id)
+}
+
+func (h *Hub) statePayload(room *Room) (roomStatePayload, error) {
+	game, err := json.Marshal(room.game.GetGameState())
+	if err != nil {
+		return roomStatePayload{}, err
+	}
+	p := roomStatePayload{
+		RoomID:     room.id.String(),
+		Name:       room.name,
+		GameType:   room.gameType,
+		Spectators: []string{},
+		Game:       game,
+		Rematch:    room.rematch,
+	}
+	for i, st := range room.seats {
+		if st != nil {
+			p.Players[i] = &playerView{ID: st.session.id, Name: st.session.name, Online: room.hasViewer(st.session)}
+		}
+	}
+	seen := make(map[*Session]bool)
+	for v := range room.viewers {
+		if room.sideOf(v.session) < 0 && !seen[v.session] {
+			seen[v.session] = true
+			p.Spectators = append(p.Spectators, v.session.name)
+		}
+	}
+	return p, nil
+}
+
+func (h *Hub) sendState(room *Room, c *Conn) {
+	p, err := h.statePayload(room)
+	if err != nil {
+		h.logger.Error("Failed to marshal game state", "room_id", room.id, "error", err)
+		return
+	}
+	h.send(c, "room_state", withSide(p, room.sideOf(c.session)))
+}
+
+func (h *Hub) broadcastState(room *Room) {
+	p, err := h.statePayload(room)
+	if err != nil {
+		h.logger.Error("Failed to marshal game state", "room_id", room.id, "error", err)
+		return
+	}
+	var spectatorData []byte
+	for v := range room.viewers {
+		side := room.sideOf(v.session)
+		if side < 0 {
+			if spectatorData == nil {
+				spectatorData = encode("room_state", p)
+			}
+			h.sendRaw(v, spectatorData)
+			continue
+		}
+		h.send(v, "room_state", withSide(p, side))
+	}
+}
+
+func withSide(p roomStatePayload, side int) roomStatePayload {
+	if side >= 0 {
+		p.Side = &side
+	}
+	return p
 }

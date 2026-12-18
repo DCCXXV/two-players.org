@@ -50,33 +50,27 @@ jobs:
           DEPLOY_PATH: ${{ secrets.VPS_DEPLOY_PATH }}
           BINARY_NAME: ${{ vars.BINARY_NAME }}
           SERVICE_NAME: ${{ secrets.SERVICE_NAME }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
         run: |
           set -euo pipefail
           SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=yes"
 
-          ssh $SSH_OPTS "$VPS_TARGET" "mkdir -p '$DEPLOY_PATH/migrations'"
           scp $SSH_OPTS "./$BINARY_NAME" "$VPS_TARGET:$DEPLOY_PATH/$BINARY_NAME.new"
-          scp $SSH_OPTS ./backend/db/migrate/* "$VPS_TARGET:$DEPLOY_PATH/migrations/"
 
           ssh $SSH_OPTS "$VPS_TARGET" \
             "DEPLOY_PATH=$(printf %q "$DEPLOY_PATH") \
              BINARY_NAME=$(printf %q "$BINARY_NAME") \
              SERVICE_NAME=$(printf %q "$SERVICE_NAME") \
-             DATABASE_URL=$(printf %q "$DATABASE_URL") \
              ALLOWED_ORIGINS=$(printf %q "$ALLOWED_ORIGINS") \
              bash -s" <<'REMOTE'
           set -euo pipefail
           cd "$DEPLOY_PATH"
           chmod +x "$BINARY_NAME.new"
 
-          /usr/local/bin/migrate -database "$DATABASE_URL" -path "$DEPLOY_PATH/migrations" up
-
           OVERRIDE_DIR="/etc/systemd/system/$SERVICE_NAME.service.d"
           sudo mkdir -p "$OVERRIDE_DIR"
-          printf '[Service]\nEnvironment="DATABASE_URL=%s"\nEnvironment="ALLOWED_ORIGINS=%s"\n' \
-            "$DATABASE_URL" "$ALLOWED_ORIGINS" | sudo tee "$OVERRIDE_DIR/override.conf" > /dev/null
+          printf '[Service]\nEnvironment="ALLOWED_ORIGINS=%s"\n' \
+            "$ALLOWED_ORIGINS" | sudo tee "$OVERRIDE_DIR/override.conf" > /dev/null
           sudo systemctl daemon-reload
 
           if [ -f "$BINARY_NAME" ]; then cp -p "$BINARY_NAME" "$BINARY_NAME.prev"; fi
@@ -84,7 +78,7 @@ jobs:
           sudo systemctl restart "$SERVICE_NAME"
 
           for attempt in $(seq 1 15); do
-            if curl -fsS -o /dev/null "http://localhost:8080/api/v1/rooms?limit=1"; then
+            if curl -fsS -o /dev/null "http://localhost:8080/healthz"; then
               echo "Deployed and healthy"
               exit 0
             fi
